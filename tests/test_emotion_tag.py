@@ -60,6 +60,39 @@ def test_extract_emotion_tag_tolerates_case_and_spaces() -> None:
     assert "[[emotion:" not in cleaned
 
 
+def test_extract_emotion_tag_normalizes_leet_label() -> None:
+    label, cleaned = _extract_emotion_tag("正文内容\n[[emotion:t34s1ng]]")
+
+    assert label == "teasing"
+    assert "[[emotion:" not in cleaned
+    assert cleaned.strip() == "正文内容"
+
+
+def test_extract_emotion_tag_normalizes_padded_punctuated_label() -> None:
+    label, cleaned = _extract_emotion_tag("正文\n[[ emotion : T34S1NG! ]]")
+
+    assert label == "teasing"
+    assert "[[emotion:" not in cleaned
+
+
+def test_extract_emotion_tag_keeps_unknown_normalized_label_stripped() -> None:
+    label, cleaned = _extract_emotion_tag("正文\n[[emotion:t34s9ng]]")
+
+    assert label == ""
+    assert "[[emotion:" not in cleaned
+    assert cleaned.strip() == "正文"
+
+
+def test_extract_emotion_tag_uses_last_valid_when_later_token_invalid() -> None:
+    label, cleaned = _extract_emotion_tag(
+        "正文\n[[emotion:t34s1ng]]\n[[emotion:zzz]]"
+    )
+
+    assert label == "teasing"
+    assert "[[emotion:" not in cleaned
+    assert cleaned.strip() == "正文"
+
+
 # --- choose：标签优先于关键词 ---
 
 
@@ -288,6 +321,21 @@ def test_finalize_reply_strips_tag_and_stores_pending_emotion(tmp_path) -> None:
     assert engine.consume_emotion_label("private:1") == "pout"
     # 消费后即清空，不残留。
     assert engine.consume_emotion_label("private:1") == ""
+
+
+def test_finalize_reply_normalizes_leet_tag_without_leaking(tmp_path) -> None:
+    engine = _engine(tmp_path)
+
+    final = engine._finalize_reply(
+        "private:1",
+        "你是不是闲得慌",
+        "哼，谁像你那么无聊。\n[[emotion:t34s1ng]]",
+        strict_quality=False,
+    )
+
+    assert "[[emotion:" not in final
+    assert "t34s1ng" not in final
+    assert engine.consume_emotion_label("private:1") == "teasing"
 
 
 def test_finalize_reply_without_tag_leaves_empty_pending(tmp_path) -> None:
