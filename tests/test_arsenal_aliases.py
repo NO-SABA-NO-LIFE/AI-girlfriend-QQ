@@ -113,6 +113,24 @@ def test_new_scope_and_event_aliases_are_reviewed() -> None:
     assert "解放者传承" in aliases["ar-23l-liberator-legacy"]
 
 
+def test_ambiguous_aliases_are_removed_and_requested_ones_added() -> None:
+    aliases = load_local_aliases()
+
+    assert "飞鹰" not in aliases["eagle-airstrike"]
+    assert "轨爆" not in aliases["orbital-airburst-strike"]
+    assert "激光炮" not in aliases["orbital-laser"]
+    assert "轨道火墙" not in aliases["orbital-napalm-barrage"]
+    assert "轨道步行" not in aliases["orbital-walking-barrage"]
+    assert "筒子" not in aliases["eat-17-expendable-anti-tank"]
+    assert "火筒" not in aliases["flam-40-flamethrower"]
+    assert "大机枪" not in aliases["m-105-stalwart"]
+
+    assert "emp" in aliases["orbital-ems-strike"]
+    assert "火次抛" in aliases["eat-700-expendable-napalm"]
+    assert "中国湖" in aliases["gl-15-evictor"]
+    assert "飞鹰毒" in aliases["eagle-gas-airstrike"]
+
+
 def test_new_equipment_has_local_chinese_card_descriptions() -> None:
     descriptions = load_local_descriptions()
 

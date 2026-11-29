@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-29.2",
+  "version": "2026-11-29.3",
   "source": "Atri local curated Chinese community nicknames; official Simplified names for new items cross-checked against helldivers.wiki.gg zh wiki (1.007.203)",
   "entries": [
     {
@@ -17,8 +17,7 @@
       "aliases": [
         "飞鹰空袭",
         "飞鹰轰炸",
-        "空袭",
-        "飞鹰"
+        "空袭"
       ]
     },
     {
@@ -86,8 +85,7 @@
     {
       "equipmentId": "orbital-airburst-strike",
       "aliases": [
-        "轨道空爆",
-        "轨爆"
+        "轨道空爆"
       ]
     },
     {
@@ -95,7 +93,8 @@
       "aliases": [
         "轨道电",
         "轨道电磁",
-        "轨道电磁冲击波"
+        "轨道电磁冲击波",
+        "emp"
       ]
     },
     {
@@ -124,8 +123,7 @@
     {
       "equipmentId": "orbital-laser",
       "aliases": [
-        "轨道激光",
-        "激光炮"
+        "轨道激光"
       ]
     },
     {
@@ -133,8 +131,7 @@
       "aliases": [
         "轨道火",
         "轨道凝固汽油弹",
-        "轨道燃烧",
-        "轨道火墙"
+        "轨道燃烧"
       ]
     },
     {
@@ -165,8 +162,7 @@
       "equipmentId": "orbital-walking-barrage",
       "aliases": [
         "轨道游走",
-        "游走",
-        "轨道步行"
+        "游走"
       ]
     },
     {
@@ -346,7 +342,6 @@
       "aliases": [
         "次抛",
         "EAT",
-        "筒子",
         "一次性筒",
         "消耗筒"
       ]
@@ -386,7 +381,6 @@
     {
       "equipmentId": "flam-40-flamethrower",
       "aliases": [
-        "火筒",
         "喷火器"
       ]
     },
@@ -428,8 +422,7 @@
     {
       "equipmentId": "m-105-stalwart",
       "aliases": [
-        "Stalwart",
-        "大机枪"
+        "Stalwart"
       ]
     },
     {
@@ -490,7 +483,8 @@
       "aliases": [
         "燃烧次抛",
         "EAT700",
-        "凝固汽油次抛"
+        "凝固汽油次抛",
+        "火次抛"
       ]
     },
     {
@@ -615,7 +609,8 @@
         "GL15",
         "GL-15",
         "泵动榴弹",
-        "泵动榴弹枪"
+        "泵动榴弹枪",
+        "中国湖"
       ]
     },
     {
@@ -760,7 +755,8 @@
       "aliases": [
         "飞鹰毒气",
         "飞鹰毒气空袭",
-        "毒气空袭"
+        "毒气空袭",
+        "飞鹰毒"
       ]
     },
     {
