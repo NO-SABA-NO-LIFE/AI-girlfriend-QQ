@@ -305,6 +305,48 @@ class WikiClient:
             await self.cache.set(cache_key, results, self.cache.search_ttl)
         return results
 
+    async def find_page(self, query: str) -> Optional[dict[str, Any]]:
+        """按关键词解析到具体页面：先试原标题，再走搜索取最佳候选。"""
+        query = (query or "").strip()
+        if not query:
+            return None
+        page = await self.get_page_summary(query)
+        if page:
+            return page
+        results = await self.search(query)
+        best = self.pick_best_title(query, results)
+        if best:
+            return await self.get_page_summary(best)
+        return None
+
+    async def get_page_markup(self, title: str) -> Optional[dict[str, Any]]:
+        """取 MediaWiki 解析后的正文 HTML 与 head，供本地截图渲染。"""
+        title = (title or "").strip()
+        if not title:
+            return None
+        data = await self._get_api(
+            {
+                "action": "parse",
+                "page": title,
+                "prop": "text|headhtml",
+                "redirects": 1,
+                "formatversion": 2,
+            }
+        )
+        parse = data.get("parse") if isinstance(data, dict) else None
+        if not isinstance(parse, dict):
+            return None
+        text = str(parse.get("text") or "").strip()
+        headhtml = str(parse.get("headhtml") or "")
+        if not text:
+            return None
+        return {
+            "title": str(parse.get("title") or title),
+            "text": text,
+            "headhtml": headhtml,
+            "url": self.page_url(str(parse.get("title") or title)),
+        }
+
     async def get_page_summary(
         self, title: str, *, full: bool = False
     ) -> Optional[dict[str, Any]]:

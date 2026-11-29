@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import re
 import time
 from pathlib import Path
@@ -846,6 +847,27 @@ class HelldiversBridge:
             full = True
             args = [a for a in args if a not in ("-f", "--full")]
         query = " ".join(args).strip()
+        # 默认优先整页截图；截图链路失败时无声回退到原来的文字摘要。
+        if (
+            query
+            and not full
+            and self.service is not None
+            and self.companion_playwright is not None
+        ):
+            try:
+                html = await self.service.build_wiki_page_html(query)
+                if html:
+                    digest = hashlib.sha1(html.encode("utf-8")).hexdigest()[:16]
+                    output = (
+                        self.companion_playwright.output_dir / f"wiki_{digest}.png"
+                    )
+                    path = await asyncio.wait_for(
+                        self.companion_playwright.capture_wiki_html(html, output),
+                        timeout=45.0,
+                    )
+                    return self._images_or_text([path], "")
+            except Exception as exc:  # noqa: BLE001 - 截图失败必须回退文字
+                logger.warning(f"[HD2] wiki 截图失败，回退文字: {exc}")
         message = await self.service.get_wiki_message(query, full=full)
         return [OutgoingMessage("text", message)]
 

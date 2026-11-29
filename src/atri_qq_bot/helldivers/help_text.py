@@ -29,7 +29,7 @@ Helldivers 2 银河战争 {PLUGIN_VERSION}
 /hd2news订阅 /退订    新闻更新自动推送到本群
 /银河快报订阅 /退订    银河快报自动推送到本群
 【文本】
-/wiki <关键词>        Helldivers Wiki（加 -f 看全文）
+/wiki <关键词>        Wiki 整页截图（-f 看全文文本）
 /hd2data <名称>       军需簿：武器/护甲/敌人
 /hd2ping              数据源自诊断（健康/缓存）
 /hd2help              全部指令说明
@@ -72,7 +72,7 @@ HDHELP_TEXT = f"""\
 
 【外部资讯】
 /steam                Steam 更新公告
-/wiki <关键词>        Wiki 查询（中文自动译名；加 -f 看全文）
+/wiki <关键词>        Wiki 整页截图（中文自动译名；-f 看全文文本）
 /hd2data <名称>       军需簿：武器/护甲/敌人（俗称：电喷/泰坦）
 
 【帮助】
