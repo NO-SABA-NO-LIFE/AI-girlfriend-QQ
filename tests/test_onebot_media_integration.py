@@ -228,6 +228,56 @@ def test_notice_events_are_not_merged_with_ordinary_messages(
     )
 
 
+def test_material_wait_stops_at_notice_boundary(tmp_path, monkeypatch):
+    server, _engine = _media_server(
+        tmp_path,
+        material_bucket_enabled=True,
+        material_bucket_group_seconds=0.2,
+        material_bucket_at_seconds=0.2,
+    )
+    captured = []
+
+    async def capture(_websocket, event):
+        captured.append(event)
+
+    server._handle_event = capture
+    monkeypatch.setattr(onebot, "MESSAGE_DEBOUNCE_SECONDS", 0.02)
+    monkeypatch.setattr(onebot, "QUEUE_IDLE_TIMEOUT_SECONDS", 0.5)
+
+    def ordinary(message_id, text, with_image=False):
+        segments = [{"type": "text", "data": {"text": text}}]
+        if with_image:
+            segments.append({"type": "image", "data": {"file": f"{message_id}.png"}})
+        return {
+            "post_type": "message", "message_type": "group", "self_id": 10001,
+            "group_id": 20001, "user_id": 10002, "message_id": message_id,
+            "message": segments,
+        }
+
+    def notice():
+        return {
+            "post_type": "notice", "notice_type": "notify", "sub_type": "poke",
+            "self_id": 10001, "user_id": 10002, "target_id": 10001,
+            "group_id": 20001,
+        }
+
+    async def scenario():
+        await server.handle_payload(object(), json.dumps(ordinary(101, "看这个，我一会儿发图")))
+        await server.handle_payload(object(), json.dumps(notice()))
+        await asyncio.sleep(0.04)
+        await server.handle_payload(object(), json.dumps(ordinary(102, "图来了", with_image=True)))
+        await asyncio.sleep(0.3)
+
+    asyncio.run(scenario())
+
+    assert len(captured) == 3
+    assert captured[0]["message_id"] == 101
+    assert captured[0]["message"][0]["data"]["text"] == "看这个，我一会儿发图"
+    assert captured[1].get("_atri_poke_event") is True
+    assert captured[2]["message_id"] == 102
+    assert any(segment.get("type") == "image" for segment in captured[2]["message"])
+
+
 @pytest.mark.parametrize(
     ("old_count", "pending_remains", "delivery"),
     [(1, False, "confirmed"), (1, True, "failed"), (1, True, "partial"), (3, True, "confirmed")],

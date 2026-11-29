@@ -1238,7 +1238,7 @@ class OneBotConnectionMixin:
                         break
                     batch.append(item)
 
-                if wait_seconds > base_wait and not any(
+                if pending_event is None and wait_seconds > base_wait and not any(
                     _event_has_visual_material(item) for _, item in batch
                 ):
                     while asyncio.get_running_loop().time() < deadline:
