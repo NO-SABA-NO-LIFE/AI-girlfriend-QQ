@@ -401,6 +401,32 @@ def load_local_alias_preferences() -> dict[str, str]:
 
 
 @lru_cache(maxsize=1)
+def load_local_alias_preferred_kinds() -> dict[str, str]:
+    """Load default kinds for nicknames shared by enemies and equipment.
+
+    A reviewed entry such as ``"坦克": "equipment"`` keeps the nickname on
+    both sides but makes the bare query resolve to the player vehicles.
+    """
+    try:
+        payload = json.loads(LOCAL_ALIASES_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("读取本地俗称默认类型失败: %s", exc)
+        return {}
+    raw = payload.get("preferredKinds") if isinstance(payload, dict) else None
+    if not isinstance(raw, dict):
+        return {}
+    kinds: dict[str, str] = {}
+    for alias, kind in raw.items():
+        if not isinstance(alias, str) or not isinstance(kind, str):
+            continue
+        alias = alias.strip()
+        kind = kind.strip()
+        if alias and kind in {"enemy", "equipment"}:
+            kinds[alias] = kind
+    return kinds
+
+
+@lru_cache(maxsize=1)
 def load_local_names() -> dict[str, str]:
     """Load reviewed Simplified Chinese names for items absent from HD2Tool.
 
@@ -638,6 +664,7 @@ class ArsenalClient:
         self._enemies: list[dict[str, Any]] = []
         self._aliases: dict[str, list[str]] = {}
         self._preferred: dict[str, str] = {}
+        self._preferred_kinds: dict[str, str] = {}
         self._index: dict[str, list[dict[str, Any]]] = {}
         self._merged_items: list[dict[str, Any]] = []
         self._refresh_task: asyncio.Task | None = None
@@ -761,6 +788,7 @@ class ArsenalClient:
         }
         candidate._aliases = _merge_alias_maps(upstream_aliases, load_local_aliases())
         candidate._preferred = load_local_alias_preferences()
+        candidate._preferred_kinds = load_local_alias_preferred_kinds()
         candidate._local_names = load_local_names()
         candidate._build_index()
         return candidate
@@ -1246,6 +1274,7 @@ class ArsenalClient:
         # Publish only after both payloads and the complete index are usable.
         self._items, self._aliases = candidate._items, candidate._aliases
         self._preferred = candidate._preferred
+        self._preferred_kinds = candidate._preferred_kinds
         self._data_version = candidate._data_version
         self._index, self._merged_items = candidate._index, candidate._merged_items
         return True
@@ -1568,6 +1597,20 @@ class ArsenalClient:
                 return self._aliases[alias_id]
         return []
 
+    def _preferred_kind_items(
+        self, items: list[dict[str, Any]], query: str
+    ) -> list[dict[str, Any]]:
+        """Keep only the reviewed default kind for a mixed nickname."""
+        kinds = getattr(self, "_preferred_kinds", None) or {}
+        kind = kinds.get(query) or kinds.get(str(query or "").strip().casefold())
+        if not kind:
+            return items
+        if kind == "enemy":
+            scoped = [item for item in items if item.get("productKind") == "enemy"]
+        else:
+            scoped = [item for item in items if item.get("productKind") != "enemy"]
+        return scoped or items
+
     def _preferred_first(
         self, items: list[dict[str, Any]], query: str
     ) -> list[dict[str, Any]]:
@@ -1590,6 +1633,7 @@ class ArsenalClient:
         qn = normalize_query(q)
         exact = self._index.get(q) or self._index.get(qn)
         if exact:
+            exact = self._preferred_kind_items(exact, qn)
             return self._preferred_first(exact, qn)[:limit]
         match = re.match(r"^([a-z]+[0-9]+)", qn)
         prefix = match[1] if match and len(match[1]) >= 3 else ""

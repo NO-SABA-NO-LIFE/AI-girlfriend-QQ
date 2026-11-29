@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-29.9",
+  "version": "2026-11-29.10",
   "source": "Atri local curated Chinese community nicknames; official Simplified names for new items cross-checked against helldivers.wiki.gg zh wiki (1.007.203)",
   "entries": [
     {
@@ -736,6 +736,7 @@
       "aliases": [
         "风暴漩涡",
         "漩涡",
+        "坦克",
         "TD110",
         "TD-110"
       ]
@@ -995,6 +996,7 @@
       "equipmentId": "td-220-bastion-mk-xvi",
       "aliases": [
         "堡垒",
+        "坦克",
         "TD-220",
         "堡垒MK16"
       ],
@@ -1503,5 +1505,8 @@
     "指挥官": "enemy:alpha commander",
     "牛牛": "enemy:charger behemoth",
     "双足": "enemy:reinforced scout strider"
+  },
+  "preferredKinds": {
+    "坦克": "equipment"
   }
 }
