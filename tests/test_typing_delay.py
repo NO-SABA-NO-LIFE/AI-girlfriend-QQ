@@ -11,7 +11,10 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from atri_qq_bot.config import loader
+from atri_qq_bot.message_plan import OutgoingMessage
 from atri_qq_bot.onebot import _first_reply_delay, _send_delay, _typing_delay
+from atri_qq_bot.onebot.server import OneBotServer
+from atri_qq_bot.onebot.server_parts import helpers, server_delivery
 from atri_qq_bot.onebot.server_parts.helpers import _visible_char_count
 
 
@@ -46,6 +49,53 @@ def test_typing_delay_respects_ceiling_and_floor() -> None:
     config = _config(typing_max_delay_seconds=3.0)
     assert _typing_delay(config, "字" * 200) <= 3.0
     assert _typing_delay(config, "") >= config.message_send_delay_min
+
+
+def test_message_gap_uses_send_delay_for_attachments(monkeypatch) -> None:
+    monkeypatch.setattr(helpers, "_typing_delay", lambda config, text: 99.0)
+    monkeypatch.setattr(helpers, "_send_delay", lambda config: 0.5)
+
+    assert helpers._message_gap_delay(_config(), "sticker", "字" * 200) == 0.5
+    assert helpers._message_gap_delay(_config(), "face", "字" * 200) == 0.5
+    assert helpers._message_gap_delay(_config(), "image", "字" * 200) == 0.5
+    assert helpers._message_gap_delay(_config(), "text", "字" * 200) == 99.0
+
+
+def test_send_reply_paces_attachment_without_typing_delay(monkeypatch) -> None:
+    import asyncio
+
+    server = object.__new__(OneBotServer)
+    server.config = _config(hd2_merge_messages=False, bot_qq=100000001)
+    sent: list[str] = []
+    gap_kinds: list[str] = []
+
+    async def fake_send_one(websocket, event, message, group_quote=True):
+        sent.append(message.kind)
+        return "1"
+
+    def fake_gap(config, next_kind, text):
+        gap_kinds.append(next_kind)
+        return 0.0
+
+    server._send_one_reply = fake_send_one  # type: ignore[method-assign]
+    server._record_delivery_event = lambda *args, **kwargs: None  # type: ignore[method-assign]
+    monkeypatch.setattr(server_delivery, "_message_gap_delay", fake_gap)
+
+    asyncio.run(
+        server.send_reply(
+            None,
+            {"message_type": "private", "user_id": 10001},
+            [
+                OutgoingMessage("text", "先说话"),
+                OutgoingMessage("sticker", "/tmp/x.webp", sub_type=1),
+            ],
+            first_delay=False,
+            group_quote=False,
+        )
+    )
+
+    assert sent == ["text", "sticker"]
+    assert gap_kinds == ["sticker"]
 
 
 def test_first_reply_delay_stays_inside_configured_bounds() -> None:
