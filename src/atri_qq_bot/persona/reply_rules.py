@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import random
 import re
+import unicodedata
 from typing import Any
 
 from ..language_guard import has_illegal_language_or_garbage
@@ -1191,7 +1192,7 @@ def _direct_answer_override(
 # 模型自报情绪标签的固定标记。双方括号在正常聊天里不会出现，解析稳定，
 # 且在 _normalize_reply 之前就被提取剥离，不依赖后续清洗。
 _EMOTION_TAG_RE = re.compile(
-    r"\[\[\s*emotion\s*:\s*([a-z_]+)\s*\]\]", re.IGNORECASE
+    r"\[\[\s*emotion\s*:\s*([^\[\]\n]+?)\s*\]\]", re.IGNORECASE
 )
 # 合法标签与 docs/prompts/sticker_emotion.md 的英文情绪词对齐。
 _EMOTION_TAG_LABELS = frozenset(
@@ -1224,20 +1225,51 @@ _EMOTION_TAG_LABELS = frozenset(
 )
 
 
+_EMOTION_LEET_TRANSLATION = str.maketrans({
+    "0": "o",
+    "1": "i",
+    "2": "z",
+    "3": "e",
+    "4": "a",
+    "5": "s",
+    "6": "g",
+    "7": "t",
+    "8": "b",
+    "9": "g",
+})
+
+
+def _normalize_emotion_label(raw_label: str) -> str:
+    """Normalize model-written labels before the strict whitelist check.
+
+    Models occasionally decorate the internal label with leet digits or
+    punctuation (for example ``t34s1ng`` for ``teasing``).  The marker itself
+    must always be stripped; this helper recovers the intended whitelist word
+    when the decoration is unambiguous, and returns an empty string otherwise.
+    """
+    normalized = unicodedata.normalize("NFKC", str(raw_label or "")).strip().lower()
+    normalized = normalized.translate(_EMOTION_LEET_TRANSLATION)
+    normalized = re.sub(r"[^a-z]", "", normalized)
+    return normalized if normalized in _EMOTION_TAG_LABELS else ""
+
+
 def _extract_emotion_tag(reply_text: str) -> tuple[str, str]:
     """提取模型自报的情绪标签并剥离标记。
 
-    返回 (label, cleaned_text)。没有标签时 label 为 ""；标签非法时只剥离
-    标记、label 仍为 ""，由调用方回退到关键词检测，绝不编造情绪。
+    返回 (label, cleaned_text)。没有标签时 label 为 ""；标签非法时仍会剥离
+    标记，但 label 为 ""，由调用方回退到关键词检测，绝不编造情绪。标签里的
+    leet 数字/标点会先归一化，只有能还原成白名单词时才采用。
     """
     text = str(reply_text or "")
     matches = list(_EMOTION_TAG_RE.finditer(text))
     if not matches:
         return "", text
-    label = str(matches[-1].group(1) or "").strip().lower()
+    label = ""
+    for match in reversed(matches):
+        label = _normalize_emotion_label(match.group(1))
+        if label:
+            break
     cleaned = _EMOTION_TAG_RE.sub("", text)
-    if label not in _EMOTION_TAG_LABELS:
-        return "", cleaned
     return label, cleaned
 
 
