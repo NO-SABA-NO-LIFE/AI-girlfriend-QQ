@@ -8,6 +8,7 @@ import time
 from collections import deque
 from pathlib import Path
 from typing import Any
+from weakref import WeakValueDictionary
 
 from ...accounts import (  # type: ignore[import-not-found]
     AccountContext,
@@ -396,6 +397,12 @@ class OneBotConnectionMixin:
         self._message_tasks: set[asyncio.Task[Any]] = set()
         self._conversation_queues: dict[str, asyncio.Queue[tuple[Any, dict[str, Any]]]] = {}
         self._conversation_workers: dict[str, asyncio.Task[Any]] = {}
+        # 同一发送者的消息由队列串行处理；戳一戳等 notice 事件绕过队列，
+        # 因此再用同一把会话锁把它们和消息处理串起来，避免两个事件同时
+        # 读取同一份待用图。锁按会话弱引用保存，空闲后自动回收。
+        self._conversation_event_locks: WeakValueDictionary[str, asyncio.Lock] = (
+            WeakValueDictionary()
+        )
         # 戳一戳不应因重复通知触发连续大模型请求；按会话做轻量冷却。
         self._last_poke_reply_at: dict[str, float] = {}
         self._last_smart_group_reply_at: dict[str, float] = {}
@@ -1110,7 +1117,9 @@ class OneBotConnectionMixin:
             self._enqueue_message_event(websocket, event)
             return
 
-        task = asyncio.create_task(self._handle_event(websocket, event))
+        task = asyncio.create_task(
+            self._handle_notice_event_serialized(websocket, event)
+        )
         self._message_tasks.add(task)
         task.add_done_callback(self._message_tasks.discard)
         task.add_done_callback(self._log_task_exception)
@@ -1155,6 +1164,29 @@ class OneBotConnectionMixin:
                 else None
             )
         )
+
+    def _conversation_event_lock(self, queue_id: str) -> asyncio.Lock:
+        """Return the serialization lock shared by messages and notices."""
+        locks = getattr(self, "_conversation_event_locks", None)
+        if locks is None:
+            locks = WeakValueDictionary()
+            self._conversation_event_locks = locks
+        lock = locks.get(queue_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            locks[queue_id] = lock
+        return lock
+
+    async def _handle_notice_event_serialized(
+        self, websocket: Any, event: dict[str, Any]
+    ) -> None:
+        """Run a notice event under the same per-sender lock as message events."""
+        queue_id = _message_queue_id(event)
+        if not queue_id:
+            await self._handle_event(websocket, event)
+            return
+        async with self._conversation_event_lock(queue_id):
+            await self._handle_event(websocket, event)
 
     async def _conversation_worker(self, queue_id: str) -> None:
         """合并同一发送者的连续输入，再串行处理。"""
@@ -1215,7 +1247,8 @@ class OneBotConnectionMixin:
                         (asyncio.get_running_loop().time() - started_waiting) * 1000
                     ),
                 }
-                await self._handle_event(merged_websocket, merged_event)
+                async with self._conversation_event_lock(queue_id):
+                    await self._handle_event(merged_websocket, merged_event)
         finally:
             if queue.empty():
                 self._conversation_queues.pop(queue_id, None)
