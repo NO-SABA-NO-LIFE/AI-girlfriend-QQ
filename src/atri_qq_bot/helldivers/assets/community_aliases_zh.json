@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-29.5",
+  "version": "2026-11-29.6",
   "source": "Atri local curated Chinese community nicknames; official Simplified names for new items cross-checked against helldivers.wiki.gg zh wiki (1.007.203)",
   "entries": [
     {
@@ -195,13 +195,15 @@
     {
       "equipmentId": "a-mg-43-machine-gun-sentry",
       "aliases": [
-        "机枪塔"
+        "机枪塔",
+        "机枪炮塔"
       ]
     },
     {
       "equipmentId": "a-g-16-gatling-sentry",
       "aliases": [
-        "加特林塔"
+        "加特林塔",
+        "加特林炮塔"
       ]
     },
     {
@@ -780,7 +782,8 @@
       "aliases": [
         "机炮哨戒",
         "机炮塔",
-        "AC8塔"
+        "AC8塔",
+        "机炮炮塔"
       ],
       "nameZh": "自动哨戒炮"
     },
@@ -798,7 +801,9 @@
       "aliases": [
         "喷火哨戒",
         "火焰塔",
-        "喷火塔"
+        "喷火塔",
+        "喷火炮塔",
+        "火炮塔"
       ],
       "nameZh": "火焰喷射哨戒炮"
     },
@@ -816,7 +821,8 @@
       "aliases": [
         "激光哨戒",
         "激光塔",
-        "LAS98塔"
+        "LAS98塔",
+        "激光炮塔"
       ],
       "nameZh": "激光哨戒炮"
     },
@@ -900,7 +906,9 @@
       "aliases": [
         "重装机枪",
         "M-1000",
-        "M1000"
+        "M1000",
+        "背包加特林",
+        "重装加特林"
       ],
       "nameZh": "重装机枪"
     },
@@ -909,7 +917,8 @@
       "aliases": [
         "补给FRV",
         "补给车",
-        "M-103"
+        "M-103",
+        "餐车"
       ],
       "nameZh": "补给型快速侦察载具"
     },
@@ -918,7 +927,9 @@
       "aliases": [
         "喷火FRV",
         "焚化车",
-        "M-104"
+        "M-104",
+        "喷火车",
+        "火车"
       ],
       "nameZh": "炽灼型快速侦察载具"
     },
@@ -927,7 +938,8 @@
       "aliases": [
         "子弹风暴",
         "MGX-42",
-        "MGX42"
+        "MGX42",
+        "次抛机枪"
       ],
       "nameZh": "子弹风暴"
     },
@@ -990,7 +1002,9 @@
       "aliases": [
         "灭菌器",
         "TX-41",
-        "TX41"
+        "TX41",
+        "抹茶吹风机",
+        "抹茶发射器"
       ],
       "nameZh": "TX-41灭菌器"
     }
