@@ -1,0 +1,70 @@
+{
+  "version": "2026-11-29.1",
+  "source": "Atri local Chinese card summaries, based on helldivers.wiki.gg zh wiki (1.007.203)",
+  "entries": [
+    {
+      "equipmentId": "ar-11-arbitrator",
+      "description": "装备下挂霰弹枪的突击步枪，可快速倾泻无壳弹。"
+    },
+    {
+      "equipmentId": "gl-15-evictor",
+      "description": "泵动式榴弹发射器，单发装填，以精度换取范围杀伤。"
+    },
+    {
+      "equipmentId": "p-34-breacher",
+      "description": "发射粘性铝热弹的导弹手枪，可穿透装甲后爆炸。"
+    },
+    {
+      "equipmentId": "g-60-anti-tank-seeker",
+      "description": "会追踪并飞向装甲目标的无人机手雷，撞击即爆。"
+    },
+    {
+      "equipmentId": "g-8-immolation",
+      "description": "撞击后炸开一片局部且持久的燃烧区域。"
+    },
+    {
+      "equipmentId": "r-40-sightliner",
+      "description": "重型栓动狙击步枪，远距离精度高，可穿透重甲。"
+    },
+    {
+      "equipmentId": "p-44-mist",
+      "description": "操控极佳的单手冲锋手枪，支持全自动与半自动。"
+    },
+    {
+      "equipmentId": "g-11-caltrops",
+      "description": "撒布感应式眩晕雷区，减速并眩晕踏入的敌人。"
+    },
+    {
+      "equipmentId": "las-12-sai",
+      "description": "高射速激光冲锋枪，适合近距离区域饱和压制。"
+    },
+    {
+      "equipmentId": "ar-23l-liberator-legacy",
+      "description": "向初代“解放者”致敬的改进型突击步枪。"
+    },
+    {
+      "equipmentId": "amw-20-apex",
+      "description": "背包供弹的 20 毫米反器材狙击步枪，后坐力极大。"
+    },
+    {
+      "equipmentId": "las-44-nova",
+      "description": "无限弹药的能量反器材步枪，射击前需短暂充能。"
+    },
+    {
+      "equipmentId": "td-110-maelstrom",
+      "description": "重型履带步兵战车，配备双三联加特林与激光制导导弹。"
+    },
+    {
+      "equipmentId": "m-102-gunner-frv",
+      "description": "搭载 MG-206 重机枪的四轮快速侦察载具。"
+    },
+    {
+      "equipmentId": "eagle-gas-airstrike",
+      "description": "连续投放毒气弹，爆炸后形成腐蚀性气团。"
+    },
+    {
+      "equipmentId": "eagle-fly-by",
+      "description": "飞鹰低空掠过战场，仅提供士气展示。"
+    }
+  ]
+}

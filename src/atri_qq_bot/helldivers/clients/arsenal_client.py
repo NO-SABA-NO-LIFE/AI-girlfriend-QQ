@@ -36,6 +36,9 @@ RAW_URLS: Final[tuple[str, ...]] = (
 LOCAL_ALIASES_PATH: Final[Path] = (
     Path(__file__).resolve().parents[1] / "assets" / "community_aliases_zh.json"
 )
+LOCAL_DESCRIPTIONS_PATH: Final[Path] = (
+    Path(__file__).resolve().parents[1] / "assets" / "community_descriptions_zh.json"
+)
 ALIAS_URLS: Final[tuple[str, ...]] = (
     "https://gh-proxy.org/https://raw.githubusercontent.com/SalmonC/HD2Tool/main/"
     "src/data/community-aliases.json",
@@ -408,6 +411,31 @@ def _merge_alias_maps(*sources: dict[str, list[str]]) -> dict[str, list[str]]:
     return merged
 
 
+@lru_cache(maxsize=1)
+def load_local_descriptions() -> dict[str, str]:
+    """Load short Chinese card summaries for dionatha-only equipment.
+
+    The upstream descriptions are English wiki text.  These entries keep the
+    Chinese card readable without altering the source catalog.
+    """
+    try:
+        payload = json.loads(LOCAL_DESCRIPTIONS_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("读取本地装备简介失败: %s", exc)
+        return {}
+    if not isinstance(payload, dict) or not isinstance(payload.get("entries"), list):
+        return {}
+    descriptions: dict[str, str] = {}
+    for row in payload["entries"]:
+        if not isinstance(row, dict):
+            continue
+        item_id = str(row.get("equipmentId") or "").strip()
+        description = str(row.get("description") or "").strip()
+        if item_id and description:
+            descriptions[item_id] = description
+    return descriptions
+
+
 def normalize_query(text: str) -> str:
     """规范化查询/索引键：去标点 + 去空格 + 全角转半角 + 大小写折叠。
 
@@ -430,12 +458,34 @@ PRODUCT_KIND_ZH: Final[dict[str, str]] = {
     "secondary-weapon": "副武器",
     "support-weapon": "支援武器",
     "other-stratagem": "战备",
+    "vehicle": "载具",
     "body-armor": "护甲",
     "grenade": "手榴弹",
     "helmet": "头盔",
     "cape": "披风",
     "booster": "增强器",
     "passive": "护甲被动",
+}
+
+DIONATHA_WEAPON_TYPE_ZH: Final[dict[str, str]] = {
+    "assault_rifle": "突击步枪",
+    "sniper_rifle": "狙击步枪",
+    "marksman_rifle": "精确射手步枪",
+    "smg": "冲锋枪",
+    "shotgun": "霰弹枪",
+    "pistol": "手枪",
+    "energy_based": "能量武器",
+    "explosive": "爆炸武器",
+    "melee": "近战武器",
+    "special": "特殊",
+    "throwable": "投掷物",
+}
+
+DIONATHA_STRATAGEM_TYPE_ZH: Final[dict[str, str]] = {
+    "support_weapon": "支援武器",
+    "vehicle": "载具",
+    "eagle": "飞鹰",
+    "hangar": "机库",
 }
 
 FIELD_ZH: Final[dict[str, str]] = {
@@ -459,6 +509,11 @@ COMPONENT_LABEL_ZH: Final[dict[str, str]] = {
     "Spray": "喷射",
     "Shrapnel": "破片",
     "Status": "状态",
+    "Fire": "火焰",
+    "Gas": "毒气",
+    "Arc": "电弧",
+    "Laser": "激光",
+    "Acid": "酸液",
 }
 
 HANDLING_ZH: Final[dict[str, str]] = {
@@ -472,6 +527,17 @@ HANDLING_ZH: Final[dict[str, str]] = {
     "ammunitionType": "弹药机制",
 }
 
+FIRING_MODE_ZH: Final[dict[str, str]] = {
+    "auto": "自动",
+    "burst": "连发",
+    "semi": "半自动",
+    "semi_auto": "半自动",
+    "pump": "泵动",
+    "bolt": "栓动",
+    "charge": "蓄力",
+    "other": "其他",
+}
+
 ACQUISITION_ZH: Final[dict[str, str]] = {
     "warbond": "战争债券",
     "requisition": "申请单",
@@ -482,6 +548,41 @@ ACQUISITION_ZH: Final[dict[str, str]] = {
     "edition": "版本特典",
     "unavailable": "暂不可获取",
 }
+
+
+def _dionatha_type_zh(collection: str, raw: dict[str, Any]) -> str:
+    """Translate the dionatha category into the card's Chinese type label."""
+    if collection == "weapons":
+        key = str(raw.get("subcategory") or "")
+        return DIONATHA_WEAPON_TYPE_ZH.get(key, key.replace("_", " ").title())
+    if collection == "stratagems":
+        key = str(raw.get("kind") or "")
+        return DIONATHA_STRATAGEM_TYPE_ZH.get(key, key.replace("_", " ").title())
+    return ""
+
+
+def _dionatha_acquisition(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """Map dionatha's source block onto the card's acquisition fields."""
+    source = raw.get("source") if isinstance(raw.get("source"), dict) else {}
+    kind = str(source.get("type") or "")
+    if kind not in ACQUISITION_ZH:
+        return None
+    acquisition: dict[str, Any] = {"kind": kind}
+    cost = source.get("cost") if isinstance(source.get("cost"), dict) else {}
+    if kind == "warbond":
+        page = source.get("page")
+        if page:
+            acquisition["page"] = page
+        if cost.get("amount") is not None:
+            acquisition["itemMedals"] = cost["amount"]
+        if source.get("warbondId"):
+            acquisition["warbondId"] = source["warbondId"]
+    elif kind == "requisition":
+        if source.get("level") is not None:
+            acquisition["levelRequired"] = source["level"]
+        if cost.get("amount") is not None:
+            acquisition["requisitionPoints"] = cost["amount"]
+    return acquisition
 
 
 class ArsenalClient:
@@ -735,6 +836,9 @@ class ArsenalClient:
             "_source": "dionatha",
             "_footer": f"数据: wiki.gg 补充目录 (dionatha {data_version}) · CC BY-NC-SA",
         }
+        acquisition = _dionatha_acquisition(raw)
+        if acquisition:
+            item["acquisition"] = acquisition
 
         if collection == "weapons":
             category = str(raw.get("category") or "")
@@ -747,11 +851,16 @@ class ArsenalClient:
             }.get(category, "")
             if category == "civilian" and slug in {"cqc-72-entrenchment-tool", "sg-88-break-action-shotgun"}:
                 item["productKind"] = "support-weapon"
-            item["weaponType"] = str(raw.get("subcategory") or "").replace("_", " ").title()
+            item["weaponType"] = _dionatha_type_zh(collection, raw)
         elif collection == "stratagems":
             kind = str(raw.get("kind") or "")
-            item["productKind"] = "support-weapon" if kind == "support_weapon" else "other-stratagem"
-            item["weaponType"] = kind.replace("_", " ").title()
+            if kind == "vehicle":
+                item["productKind"] = "vehicle"
+            elif kind == "support_weapon":
+                item["productKind"] = "support-weapon"
+            else:
+                item["productKind"] = "other-stratagem"
+            item["weaponType"] = _dionatha_type_zh(collection, raw)
         elif collection == "armors":
             item["productKind"] = "body-armor"
         elif collection == "helmets":
@@ -832,7 +941,11 @@ class ArsenalClient:
                 handling["recoil"] = firearm["recoil"]
             modes = firearm.get("firingModes")
             if isinstance(modes, list):
-                handling["firingModes"] = [str(mode).title() for mode in modes if mode]
+                handling["firingModes"] = [
+                    FIRING_MODE_ZH.get(str(mode).casefold(), str(mode).title())
+                    for mode in modes
+                    if mode
+                ]
             if firearm.get("reloadTimeS") is not None:
                 handling["reloadSeconds"] = firearm["reloadTimeS"]
             if handling:
@@ -1355,6 +1468,9 @@ class ArsenalClient:
     def _build_index(self) -> None:
         index: dict[str, list[dict[str, Any]]] = {}
         local_names = getattr(self, "_local_names", None) or load_local_names()
+        local_descriptions = (
+            getattr(self, "_local_descriptions", None) or load_local_descriptions()
+        )
 
         # dionatha-only rows start with nameZh=""; fill the reviewed official
         # Chinese name before merging so the deep-copied display row keeps it.
@@ -1363,6 +1479,8 @@ class ArsenalClient:
             lookup_id = item_id.removeprefix("dionatha:")
             if not item.get("nameZh") and local_names.get(lookup_id):
                 item["nameZh"] = local_names[lookup_id]
+            if local_descriptions.get(lookup_id):
+                item["description"] = local_descriptions[lookup_id]
 
         merged = merge_equipment(self._items, self._dionatha_items, getattr(self, "_data_version", ""))
 
