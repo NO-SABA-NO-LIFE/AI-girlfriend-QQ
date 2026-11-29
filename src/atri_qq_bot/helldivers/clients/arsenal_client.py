@@ -312,10 +312,10 @@ def _edit_distance_le1(a: str, b: str) -> bool:
 def _contains_with_small_insertion(query: str, key: str, max_inserted: int = 2) -> bool:
     """Match a query that is a key with one short inserted segment.
 
-    Chinese equipment names are often shortened by dropping a middle phrase,
-    e.g. ``单兵导弹井`` for ``单兵导弹发射井``.  Requiring a shared prefix and
-    suffix keeps this from matching unrelated names that merely share one
-    character.
+    Chinese equipment names are often shortened by dropping a short phrase,
+    e.g. ``单兵导弹井`` for ``单兵导弹发射井``.  Requiring exact anchors around
+    the dropped segment keeps this from matching unrelated names that merely
+    share one or two characters.
     """
     inserted = len(key) - len(query)
     if inserted <= 0 or inserted > max_inserted:
@@ -329,7 +329,11 @@ def _contains_with_small_insertion(query: str, key: str, max_inserted: int = 2) 
         and query[-1 - suffix] == key[-1 - suffix]
     ):
         suffix += 1
-    return prefix >= 2 and suffix >= 1 and prefix + suffix == len(query)
+    # The query must be covered by exact anchors around one inserted segment.
+    # A short head or tail omission has only one anchor, so require a longer one.
+    if prefix + suffix != len(query):
+        return False
+    return (prefix >= 2 and suffix >= 1) or prefix >= 4 or suffix >= 4
 
 
 def normalize_query(text: str) -> str:
