@@ -279,6 +279,79 @@ def test_material_wait_stops_at_notice_boundary(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
+    ("queued_messages", "stop"),
+    [(0, False), (1, False), (2, False), (1, True)],
+)
+def test_deferred_notice_survives_worker_failure_in_order(tmp_path, monkeypatch, queued_messages, stop):
+    server, _engine = _media_server(tmp_path)
+    queue_id = "group:20001:user:10002"
+    handled = []
+    worker_starts = []
+    start_worker = server._start_conversation_worker
+    monkeypatch.setattr(onebot, "CONVERSATION_QUEUE_MAXSIZE", 2)
+    monkeypatch.setattr(onebot, "MESSAGE_DEBOUNCE_SECONDS", 0.01)
+    monkeypatch.setattr(onebot, "QUEUE_IDLE_TIMEOUT_SECONDS", 0.03)
+
+    def track_worker(*args, **kwargs):
+        start_worker(*args, **kwargs)
+        worker_starts.append(server._conversation_workers[queue_id])
+
+    monkeypatch.setattr(server, "_start_conversation_worker", track_worker)
+    base = {"self_id": 10001, "user_id": 10002, "group_id": 20001}
+
+    async def scenario():
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        socket = object()
+
+        async def handle(_websocket, event):
+            if event.get("_atri_poke_event"):
+                handled.append("poke")
+                return
+            handled.extend(
+                segment["data"]["text"] for segment in event["message"]
+                if segment["type"] == "text" and segment["data"]["text"].strip()
+            )
+            if event["message_id"] == 101:
+                entered.set()
+                await release.wait()
+                raise RuntimeError("first batch failed")
+
+        monkeypatch.setattr(server, "_handle_event", handle)
+
+        async def send_text(message_id):
+            await server.handle_payload(socket, json.dumps({
+                **base, "post_type": "message", "message_type": "group", "message_id": message_id,
+                "message": [{"type": "text", "data": {"text": str(message_id)}}],
+            }))
+
+        await send_text(101)
+        await server.handle_payload(socket, json.dumps({
+            **base, "post_type": "notice", "notice_type": "notify",
+            "sub_type": "poke", "target_id": 10001,
+        }))
+        await asyncio.wait_for(entered.wait(), timeout=1)
+        for message_id in range(102, 102 + queued_messages):
+            await send_text(message_id)
+        if stop:
+            await server.shutdown()
+            assert len(worker_starts) == 1
+            assert handled == ["101"]
+            return
+
+        release.set()
+        with pytest.raises(RuntimeError, match="first batch failed"):
+            await asyncio.wait_for(worker_starts[0], timeout=1)
+        assert len(worker_starts) == 2
+        await asyncio.wait_for(worker_starts[1], timeout=1)
+        assert handled == ["101", "poke", *(str(i) for i in range(102, 102 + queued_messages))]
+        assert queue_id not in server._conversation_queues
+        assert queue_id not in server._conversation_workers
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
     ("old_count", "pending_remains", "delivery"),
     [(1, False, "confirmed"), (1, True, "failed"), (1, True, "partial"), (3, True, "confirmed")],
 )
@@ -387,6 +460,7 @@ def test_quote_prefetch_and_analysis_share_context_validation(tmp_path, monkeypa
     server, engine = _media_server(tmp_path)
     calls = []
     parsed = []
+    sent = []
     response = {
         "message_type": message_type,
         "message_id": 101, "self_id": 10001,
@@ -404,17 +478,17 @@ def test_quote_prefetch_and_analysis_share_context_validation(tmp_path, monkeypa
     async def analyze(incoming, question, _call_action, **_kwargs):
         parsed.append((question, [seg for seg in incoming["message"] if is_visual_segment(seg)]))
 
-    async def send(*_args, **_kwargs):
-        if delivery == "failed":
-            return ""
-        if delivery == "partial":
-            return server_delivery._PartialDelivery("收到")
+    async def reply(*_args, **_kwargs):
+        return "收到"
+
+    async def send(_connection, _event, messages, **_kwargs):
+        sent.append(messages if isinstance(messages, str) else [m.content for m in messages])
         return "收到"
 
     monkeypatch.setattr(server, "call_action_and_wait", get_message)
     monkeypatch.setattr(server.tools, "analyze", analyze)
     monkeypatch.setattr(server, "send_reply", send)
-    monkeypatch.setattr(engine, "reply", send)
+    monkeypatch.setattr(engine, "reply", reply)
     event = {
         "post_type": "message", "message_type": message_type, "self_id": 10001,
         "user_id": 10002, "message_id": 102,
@@ -426,6 +500,7 @@ def test_quote_prefetch_and_analysis_share_context_validation(tmp_path, monkeypa
         ],
     }
     asyncio.run(server._handle_event(object(), event))
+    assert sent == [["收到"]]
     [(question, images)] = parsed
     if mismatch:
         assert images == []
