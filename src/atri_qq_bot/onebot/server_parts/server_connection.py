@@ -1151,8 +1151,10 @@ class OneBotConnectionMixin:
 
         self._start_conversation_worker(queue_id)
 
-    def _start_conversation_worker(self, queue_id: str) -> None:
-        task = asyncio.create_task(self._conversation_worker(queue_id))
+    def _start_conversation_worker(
+        self, queue_id: str, *, pending_event: tuple[Any, dict[str, Any]] | None = None,
+    ) -> None:
+        task = asyncio.create_task(self._conversation_worker(queue_id, pending_event=pending_event))
         self._conversation_workers[queue_id] = task
         self._message_tasks.add(task)
         task.add_done_callback(self._message_tasks.discard)
@@ -1188,7 +1190,9 @@ class OneBotConnectionMixin:
         async with self._conversation_event_lock(queue_id):
             await self._handle_event(websocket, event)
 
-    async def _conversation_worker(self, queue_id: str) -> None:
+    async def _conversation_worker(
+        self, queue_id: str, *, pending_event: tuple[Any, dict[str, Any]] | None = None,
+    ) -> None:
         """合并同一发送者的连续普通输入，再串行处理。
 
         戳一戳/入群通知虽然也会被归一化成 ``post_type=message``，但它们是
@@ -1196,7 +1200,7 @@ class OneBotConnectionMixin:
         覆盖或丢失。这里以通知事件为合批边界，保持原始入队顺序。
         """
         queue = self._conversation_queues[queue_id]
-        pending_event: tuple[Any, dict[str, Any]] | None = None
+        cancelled = False
         try:
             while True:
                 if pending_event is not None:
@@ -1276,12 +1280,13 @@ class OneBotConnectionMixin:
                 }
                 async with self._conversation_event_lock(queue_id):
                     await self._handle_event(merged_websocket, merged_event)
+        except asyncio.CancelledError:
+            cancelled = True
+            raise
         finally:
-            if pending_event is not None:
-                queue.put_nowait(pending_event)
-            if queue.empty():
+            if cancelled or (pending_event is None and queue.empty()):
                 self._conversation_queues.pop(queue_id, None)
             else:
-                self._conversation_workers.pop(queue_id, None)
-                self._start_conversation_worker(queue_id)
+                # 已取出的通知先于队列中的消息，直接交给接替的 worker。
+                self._start_conversation_worker(queue_id, pending_event=pending_event)
 
