@@ -11,6 +11,7 @@ from atri_qq_bot.config import BotConfig, load_config
 from atri_qq_bot.message_plan import OutgoingMessage
 from atri_qq_bot.onebot import server as onebot
 from atri_qq_bot.onebot.reply_budget import ReplyBudget, reply_phase
+from atri_qq_bot.onebot.server_parts import server_delivery
 from atri_qq_bot.onebot.visual_followup import VisualFollowupCache
 from atri_qq_bot.persona import AtriReplyEngine
 from atri_qq_bot.runtime.media_observability import log_attribution
@@ -18,6 +19,7 @@ from atri_qq_bot.toolbox_parts.analysis_result import ToolAnalysisResult
 from atri_qq_bot.toolbox_parts.visual_origin import (
     ImageOrigin, image_origin_from_segment, is_visual_segment, stamp_visual_segments,
 )
+from atri_qq_bot.voice import VoiceRequest
 
 
 def test_material_worker_keeps_waiting_after_text_and_preserves_image_ids(monkeypatch):
@@ -322,17 +324,28 @@ def test_picture_context_distinguishes_current_sticker_from_someone_elses_quote(
         assert "用户此刻是什么状态、想表达什么" in visual_prompt
 
 
-def test_two_separately_processed_image_batches_are_consumed_once(tmp_path, monkeypatch):
+@pytest.mark.parametrize("first_delivery", ["confirmed", "failed", "partial"])
+def test_two_separately_processed_image_batches_are_consumed_once(tmp_path, monkeypatch, first_delivery):
     server, engine = _media_server(tmp_path)
     analyzed = []
 
     async def analyze(incoming, _question, _caller, **_options):
-        analyzed.append([
-            image_origin_from_segment(segment, index=index).key
+        origins = [
+            replace(image_origin_from_segment(segment, index=index), evidence_level="verified", status="analyzed")
             for index, segment in enumerate(incoming["message"]) if is_visual_segment(segment)
-        ])
+        ]
+        analyzed.append([origin.key for origin in origins])
+        if origins:
+            return ToolAnalysisResult(
+                "image", "direct", image_origins=origins, visual_kind="image", visual_status="verified",
+            )
 
     async def reply(*args, **kwargs):
+        return "收到"
+
+    async def send(_connection, incoming, *_args, **_kwargs):
+        if incoming["message_id"] == 103 and first_delivery != "confirmed":
+            return server_delivery._PartialDelivery("收到") if first_delivery == "partial" else ""
         return "收到"
 
     def event(message_id, segments, user_id=10002):
@@ -349,7 +362,7 @@ def test_two_separately_processed_image_batches_are_consumed_once(tmp_path, monk
         ]
 
     monkeypatch.setattr(server.tools, "analyze", analyze)
-    monkeypatch.setattr(server, "send_reply", reply)
+    monkeypatch.setattr(server, "send_reply", send)
     monkeypatch.setattr(server, "_duplicate_group_content", lambda *_args: False)
     monkeypatch.setattr(engine, "reply", reply)
 
@@ -359,9 +372,12 @@ def test_two_separately_processed_image_batches_are_consumed_once(tmp_path, monk
         mention = [{"type": "at", "data": {"qq": "10001"}}]
         await server._handle_event(object(), event(103, mention))
         await server._handle_event(object(), event(104, mention))
+        await server._handle_event(object(), event(105, mention))
 
     asyncio.run(scenario())
-    assert analyzed == [[("101", 0), ("101", 1), ("102", 0), ("102", 1)], []]
+    used = [("101", 0), ("101", 1), ("102", 0), ("102", 1)]
+    assert analyzed == [used, [] if first_delivery == "confirmed" else used, []]
+    assert len(server._pending_group_visual_events["group:20001:user:10003"]) == 2
 
 
 @pytest.mark.parametrize("live_quote", [False, True])
@@ -442,6 +458,95 @@ def test_multibubble_delivery_shares_remaining_delay_budget(tmp_path, monkeypatc
 
     asyncio.run(scenario())
     assert sent == ["甲" * 100, "乙" * 100]
+
+
+@pytest.mark.parametrize("second_times_out", [False, True])
+def test_send_keeps_available_time_and_acknowledged_parts(tmp_path, monkeypatch, second_times_out):
+    server, _engine = _media_server(tmp_path)
+    calls = []
+
+    async def send_action(_connection, _action, params, _timeout):
+        calls.append(params["message"])
+        if len(calls) == 2:
+            await asyncio.sleep(10)
+        return {"status": "ok", "retcode": 0, "data": {"message_id": 123}}
+
+    async def no_relogin():
+        pytest.fail("the turn deadline is not a NapCat connection failure")
+
+    monkeypatch.setattr(server, "call_action_and_wait", send_action)
+    monkeypatch.setattr(server, "_mark_napcat_manual_login_required", no_relogin)
+    monkeypatch.setattr(onebot, "_first_reply_delay", lambda *args: 60.0)
+    outgoing = [OutgoingMessage("text", "第一段")]
+    if second_times_out:
+        outgoing.append(OutgoingMessage("text", "第二段"))
+
+    async def scenario():
+        return await server.send_reply(
+            object(), {"message_type": "private", "user_id": 10002}, outgoing,
+            delivery_deadline=asyncio.get_running_loop().time() + 0.12,
+        )
+
+    delivered = asyncio.run(scenario())
+    assert len(calls) == len(outgoing)
+    assert delivered == "第一段"
+    assert isinstance(delivered, server_delivery._PartialDelivery) is second_times_out
+
+
+def test_merged_text_and_image_reply_obeys_the_same_deadline(tmp_path, monkeypatch):
+    server, _engine = _media_server(tmp_path, hd2_merge_messages=True)
+    attempts = []
+
+    async def stalled(_connection, action, _params, _timeout):
+        attempts.append(action)
+        await asyncio.sleep(10)
+
+    monkeypatch.setattr(server, "call_action_and_wait", stalled)
+
+    async def scenario():
+        return await server.send_reply(
+            object(), {"message_type": "private", "user_id": 10002},
+            [OutgoingMessage("text", "图片说明"), OutgoingMessage("image", "fixture.png")],
+            first_delay=False, delivery_deadline=asyncio.get_running_loop().time() + 0.10,
+        )
+
+    assert asyncio.run(scenario()) == ""
+    assert attempts == ["send_private_msg"]
+
+
+@pytest.mark.parametrize("stall", ["synthesis", "record"])
+def test_voice_timeout_reserves_time_for_immediate_text(tmp_path, monkeypatch, stall):
+    server, _engine = _media_server(tmp_path)
+    calls = []
+    audio = tmp_path / "voice.wav"
+    audio.write_bytes(b"voice-fixture")
+
+    async def synthesize(*_args, **_kwargs):
+        if stall == "synthesis":
+            await asyncio.sleep(10)
+        return SimpleNamespace(audio_path=audio)
+
+    async def send_action(_connection, _action, params, _timeout):
+        message = params["message"]
+        is_record = isinstance(message, list) and message[0]["type"] == "record"
+        calls.append("record" if is_record else "text")
+        if is_record:
+            await asyncio.sleep(10)
+        return {"status": "ok", "retcode": 0, "data": {"message_id": 123}}
+
+    monkeypatch.setattr(server.voice, "synthesize", synthesize)
+    monkeypatch.setattr(server, "call_action_and_wait", send_action)
+    monkeypatch.setattr(server_delivery, "_SEND_RESERVE_SECONDS", 0.08)
+    monkeypatch.setattr(onebot, "_first_reply_delay", lambda *args: 0.0)
+
+    async def scenario():
+        return await server._send_streamed_speech_reply(
+            object(), {"message_type": "private", "user_id": 10002}, "private:10002",
+            VoiceRequest("这句需要送达。"), delivery_deadline=asyncio.get_running_loop().time() + 0.20,
+        )
+
+    assert asyncio.run(scenario()) == "这句需要送达。"
+    assert calls == (["text"] if stall == "synthesis" else ["record", "text"])
 
 
 def test_attribution_log_redacts_ids_and_prunes_old_rotations(tmp_path):

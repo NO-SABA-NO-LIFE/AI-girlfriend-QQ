@@ -1,7 +1,7 @@
+import base64
 import json
 import os
 import time
-import base64
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from threading import Thread
@@ -165,10 +165,11 @@ def test_gallery_and_worker_agree_on_review_file_lifecycle(tmp_path, monkeypatch
         thread.join(timeout=3)
 
 
-def test_gallery_password_protects_browse_and_mutating_routes(tmp_path):
+@pytest.mark.parametrize("configured_password", ["gallery-secret", "图库口令"])
+def test_gallery_password_protects_browse_and_mutating_routes(tmp_path, configured_password):
     server = ThreadingHTTPServer(("127.0.0.1", 0), GalleryHandler)
     server.sticker_dir = tmp_path
-    server.gallery_password = "gallery-secret"
+    server.gallery_password = configured_password
     thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
     thread.start()
 
@@ -187,11 +188,12 @@ def test_gallery_password_protects_browse_and_mutating_routes(tmp_path):
             connection.close()
 
     try:
-        assert request("GET", "/") == (401, 'Basic realm="Sticker Gallery"')
-        assert request("GET", "/", password="gallery-secret")[0] == 200
+        assert request("GET", "/") == (401, 'Basic realm="Sticker Gallery", charset="UTF-8"')
+        assert request("GET", "/", password="错误")[0] == 401
+        assert request("GET", "/", password=configured_password)[0] == 200
         assert request("POST", "/api/delete", {"path": "missing.png"})[0] == 401
         assert request(
-            "POST", "/api/delete", {"path": "missing.png"}, password="gallery-secret"
+            "POST", "/api/delete", {"path": "missing.png"}, password=configured_password
         )[0] != 401
     finally:
         server.shutdown()

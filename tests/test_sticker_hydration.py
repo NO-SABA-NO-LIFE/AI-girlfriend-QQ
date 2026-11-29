@@ -323,3 +323,56 @@ def test_image_reader_prefers_file_over_preview(monkeypatch):
     )
     assert image is not None
     assert calls == ["full"]
+
+
+@pytest.mark.parametrize("original", ["available", "missing", "timeout", "slow_without_preview"])
+def test_hydration_resolves_file_token_before_using_preview(monkeypatch, original):
+    event = _image_event()
+    capture = hydration.build_capture(event, "123", "1234", 0, "image")
+    assert capture is not None
+    event["message"][0]["data"] = {"file": "opaque-file-id", "preview": "preview"}
+    if original == "slow_without_preview":
+        event["message"][0]["data"].pop("preview")
+    actions = []
+    downloads = []
+
+    async def lookup(action, params, _timeout):
+        actions.append(action)
+        if action == "get_msg":
+            return {"status": "ok", "data": event}
+        if action == "get_image" and original == "timeout":
+            await asyncio.sleep(10)
+        if action == "get_image" and original == "slow_without_preview":
+            await asyncio.sleep(0.06)
+        if action == "get_image" and original in {"available", "slow_without_preview"}:
+            assert params == {"file": "opaque-file-id"}
+            return {"status": "ok", "data": {"url": "original"}}
+        return {"status": "failed", "retcode": 1404}
+
+    async def download(value, _max_bytes):
+        downloads.append(value)
+        if value in {"original", "preview"}:
+            return value.encode(), ".gif", "image/gif"
+        return None
+
+    monkeypatch.setattr(hydration, "_download_image", download)
+    if original == "timeout":
+        monkeypatch.setattr(hydration, "HYDRATION_TIMEOUT_SECONDS", 0.20)
+        monkeypatch.setattr(hydration, "_PREVIEW_RESERVE_SECONDS", 0.10)
+    if original == "slow_without_preview":
+        monkeypatch.setattr(hydration, "HYDRATION_TIMEOUT_SECONDS", 0.20)
+        monkeypatch.setattr(hydration, "_PREVIEW_RESERVE_SECONDS", 0.18)
+    result, reason = asyncio.run(hydration.fetch_captured_image(capture, lookup, 1000))
+    assert reason == ""
+    assert result is not None
+    if original in {"available", "slow_without_preview"}:
+        assert result[0] == b"original"
+        assert actions == ["get_msg", "get_image"]
+        assert "preview" not in downloads
+    else:
+        assert result[0] == b"preview"
+        expected = ["get_msg", "get_image"]
+        if original == "missing":
+            expected.extend(["get_file", "get_file"])
+        assert actions == expected
+        assert downloads[-1] == "preview"

@@ -176,10 +176,10 @@ class GalleryHandler(BaseHTTPRequestHandler):
         if not expected:
             return True
         supplied = self._request_password()
-        if hmac.compare_digest(supplied, expected):
+        if hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
             return True
         self.send_response(401)
-        self.send_header("WWW-Authenticate", 'Basic realm="Sticker Gallery"')
+        self.send_header("WWW-Authenticate", 'Basic realm="Sticker Gallery", charset="UTF-8"')
         self.send_header("Content-Length", "0")
         self.end_headers()
         return False

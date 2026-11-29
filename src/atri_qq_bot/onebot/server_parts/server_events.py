@@ -62,13 +62,14 @@ from .helpers import (
     _conversation_id,
     _event_has_visual_material,
     _nickname,
+    _pending_visual_key,
     _profile_id,
     _quoted_payload_matches,
     _quoted_response_data,
     _should_reuse_cached_visual,
 )
 from .server_connection import _note_hd2_turn_text, _record_hd2_msg_ids
-from .server_delivery import cached_origin_name
+from .server_delivery import _PartialDelivery, cached_origin_name
 
 LOGGER = logging.getLogger("atri.onebot")
 
@@ -621,16 +622,22 @@ class OneBotEventMixin:
             return
 
         requested_quote_id = referenced_message_id(event)
+        legacy_pending_visual = None
         if (image_attribution or visual_history) and requested_quote_id:
             # An explicit reference fixes the target. Unrelated pending and
             # recent images must not stand in for a missing quoted message.
             analysis_event = event
-        elif group_reply_focus is not None and group_reply_focus.source == "previous_same_sender":
-            analysis_event = self._event_with_pending_group_visual(
-                event, focus_event=group_reply_focus.analysis_event
-            )
         else:
-            analysis_event = self._event_with_pending_group_visual(event)
+            focus_event = (
+                group_reply_focus.analysis_event
+                if group_reply_focus is not None and group_reply_focus.source == "previous_same_sender"
+                else None
+            )
+            analysis_event = self._event_with_pending_group_visual(event, focus_event=focus_event)
+            if not image_attribution and not requested_quote_id and focus_event is None:
+                bucket = self._pending_group_visual_events.get(_pending_visual_key(event))
+                if bucket and bucket.maxlen == 1 and _event_has_visual_material(analysis_event):
+                    legacy_pending_visual = bucket[-1][1]
         vision_allowed = _server.is_event_modality_allowed(event, "vision")
         history_quote_refs = []
         if visual_history and vision_allowed and requested_quote_id:
@@ -781,6 +788,7 @@ class OneBotEventMixin:
                         model_type="chat",
                         first_delay=False,
                         group_quote=False,
+                        delivery_deadline=budget.delivery_deadline,
                     )
                 except Exception as exc:
                     LOGGER.warning("语音识别超时的文字兜底未发送：%s", exc)
@@ -912,6 +920,11 @@ class OneBotEventMixin:
                 max_bytes=getattr(self.config, "toolbox_vision_max_bytes", 8_000_000),
             )
         attributed_images = getattr(tool_context, "image_origins", ())
+        if (
+            getattr(tool_context, "visual_kind", "") not in {"image", "sticker"}
+            or getattr(tool_context, "visual_status", "") not in {"verified", "ocr_only", "metadata_only"}
+        ):
+            legacy_pending_visual = None
         dropped_images = getattr(tool_context, "dropped_images", ())
         legacy_cache_safe = not attributed_images or (
             len(attributed_images) == 1
@@ -1295,6 +1308,10 @@ class OneBotEventMixin:
             if proactive_ambient:
                 self._finish_ambient_claim(event, delivered=False)
             return
+        if isinstance(delivered_text, _PartialDelivery):
+            sent_sticker = False
+        elif delivered_text:
+            self._mark_pending_group_visual_consumed(event, attributed_images, legacy_pending_visual)
         if proactive_ambient:
             # 主回复已确认发出：这时才把主动搭话的冷却时间落账。
             self._finish_ambient_claim(event, delivered=True)

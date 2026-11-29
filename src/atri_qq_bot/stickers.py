@@ -18,6 +18,7 @@ from .runtime.media_observability import log_hydration
 from .sticker_parts import core as _sticker_core
 from .sticker_parts.hydration import (
     ActionCaller,
+    HYDRATION_TIMEOUT_SECONDS,
     StickerHydrationQueue,
     build_capture,
     fetch_captured_image,
@@ -684,7 +685,7 @@ class StickerManager:
             return False
         started_at = asyncio.get_running_loop().time()
         try:
-            async with asyncio.timeout(25):
+            async with asyncio.timeout(HYDRATION_TIMEOUT_SECONDS):
                 image, reason = await fetch_captured_image(record, action_caller, max_bytes)
         except asyncio.CancelledError:
             await asyncio.to_thread(queue.release, record)
