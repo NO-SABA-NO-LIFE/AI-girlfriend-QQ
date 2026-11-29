@@ -116,6 +116,39 @@ def test_expired_analysis_cannot_consume_reserved_chat_time():
     asyncio.run(scenario())
 
 
+def test_notice_events_serialize_per_sender():
+    server = object.__new__(onebot.OneBotServer)
+    active = 0
+    peak = 0
+    calls = []
+
+    async def fake_handle(_websocket, event):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        calls.append(event["tag"])
+        await asyncio.sleep(0.05)
+        active -= 1
+
+    server._handle_event = fake_handle
+
+    def notice(tag):
+        return {
+            "post_type": "notice", "message_type": "group",
+            "group_id": 20001, "user_id": 10002, "tag": tag,
+        }
+
+    async def scenario():
+        await asyncio.gather(
+            server._handle_notice_event_serialized(object(), notice("a")),
+            server._handle_notice_event_serialized(object(), notice("b")),
+        )
+
+    asyncio.run(scenario())
+    assert peak == 1
+    assert calls == ["a", "b"]
+
+
 def _media_server(tmp_path, **options):
     config = BotConfig(
         bot_qq=10001, host="127.0.0.1", port=8765, reply_mode=options.pop("reply_mode", "mention"),
