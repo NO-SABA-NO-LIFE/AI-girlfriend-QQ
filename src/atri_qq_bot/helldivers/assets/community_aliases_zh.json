@@ -1,6 +1,6 @@
 {
-  "version": "2026-11-29.1",
-  "source": "Atri local curated Chinese community nicknames",
+  "version": "2026-11-29.2",
+  "source": "Atri local curated Chinese community nicknames; official Simplified names for new items cross-checked against helldivers.wiki.gg zh wiki (1.007.203)",
   "entries": [
     {
       "equipmentId": "eagle-500kg-bomb",
@@ -595,6 +595,180 @@
       "equipmentId": "ted-63-dynamite",
       "aliases": [
         "C4"
+      ]
+    },
+    {
+      "equipmentId": "ar-11-arbitrator",
+      "nameZh": "AR-11 仲裁者",
+      "aliases": [
+        "仲裁者",
+        "AR11",
+        "AR-11",
+        "下挂霰弹步枪"
+      ]
+    },
+    {
+      "equipmentId": "gl-15-evictor",
+      "nameZh": "GL-15 驱逐者",
+      "aliases": [
+        "驱逐者",
+        "GL15",
+        "GL-15",
+        "泵动榴弹",
+        "泵动榴弹枪"
+      ]
+    },
+    {
+      "equipmentId": "p-34-breacher",
+      "nameZh": "P-34 爆破者",
+      "aliases": [
+        "爆破者",
+        "破坏者",
+        "P34",
+        "P-34",
+        "火箭手枪",
+        "铝热手枪"
+      ]
+    },
+    {
+      "equipmentId": "g-60-anti-tank-seeker",
+      "nameZh": "G-60 反坦克追踪者",
+      "aliases": [
+        "反坦克追踪者",
+        "反装甲追踪者",
+        "追踪大雷",
+        "追踪千兆",
+        "追踪雷",
+        "G60",
+        "G-60"
+      ]
+    },
+    {
+      "equipmentId": "g-8-immolation",
+      "nameZh": "G-8 焚身",
+      "aliases": [
+        "焚身",
+        "焚身手雷",
+        "焚烧弹",
+        "燔祭",
+        "G8",
+        "G-8"
+      ]
+    },
+    {
+      "equipmentId": "r-40-sightliner",
+      "nameZh": "R-40 视界者",
+      "aliases": [
+        "视界者",
+        "R40",
+        "R-40",
+        "栓狙",
+        "大栓"
+      ]
+    },
+    {
+      "equipmentId": "p-44-mist",
+      "nameZh": "P-44 迷雾",
+      "aliases": [
+        "迷雾",
+        "P44",
+        "P-44",
+        "冲锋手枪"
+      ]
+    },
+    {
+      "equipmentId": "g-11-caltrops",
+      "nameZh": "G-11 铁蒺藜",
+      "aliases": [
+        "铁蒺藜",
+        "蒺藜",
+        "G11",
+        "G-11",
+        "眩晕雷区"
+      ]
+    },
+    {
+      "equipmentId": "las-12-sai",
+      "nameZh": "LAS-12 钗",
+      "aliases": [
+        "钗",
+        "LAS12",
+        "LAS-12",
+        "激光冲锋枪"
+      ]
+    },
+    {
+      "equipmentId": "ar-23l-liberator-legacy",
+      "nameZh": "AR-23L “解放者”传承",
+      "aliases": [
+        "解放者传承",
+        "解放者遗产",
+        "AR23L",
+        "AR-23L",
+        "自由日步枪"
+      ]
+    },
+    {
+      "equipmentId": "amw-20-apex",
+      "nameZh": "AMW-20 尖峰",
+      "aliases": [
+        "尖峰",
+        "巅峰",
+        "AMW20",
+        "AMW-20",
+        "反器材大狙",
+        "大狙"
+      ]
+    },
+    {
+      "equipmentId": "las-44-nova",
+      "nameZh": "LAS-44 新星",
+      "aliases": [
+        "新星",
+        "LAS44",
+        "LAS-44",
+        "激光新星",
+        "激光大狙"
+      ]
+    },
+    {
+      "equipmentId": "td-110-maelstrom",
+      "nameZh": "TD-110 风暴漩涡",
+      "aliases": [
+        "风暴漩涡",
+        "漩涡",
+        "TD110",
+        "TD-110",
+        "装甲飞鹰坦克"
+      ]
+    },
+    {
+      "equipmentId": "m-102-gunner-frv",
+      "nameZh": "M-102 炮手快速侦察载具",
+      "aliases": [
+        "炮手FRV",
+        "枪手FRV",
+        "M102",
+        "M-102",
+        "机枪车",
+        "快速侦察载具"
+      ]
+    },
+    {
+      "equipmentId": "eagle-gas-airstrike",
+      "nameZh": "“飞鹰”毒气空袭",
+      "aliases": [
+        "飞鹰毒气",
+        "飞鹰毒气空袭",
+        "毒气空袭"
+      ]
+    },
+    {
+      "equipmentId": "eagle-fly-by",
+      "nameZh": "“飞鹰”掠过",
+      "aliases": [
+        "飞鹰掠过",
+        "飞鹰通场"
       ]
     }
   ]
