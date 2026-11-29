@@ -113,6 +113,63 @@ def _open_column(path: Path) -> Image.Image:
     return image.convert("RGB")
 
 
+
+def _merge_intervals(
+    intervals: Sequence[tuple[float, float]],
+) -> list[tuple[float, float]]:
+    merged: list[tuple[float, float]] = []
+    for top, bottom in sorted(intervals):
+        if bottom <= top:
+            continue
+        if merged and top <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], bottom))
+        else:
+            merged.append((float(top), float(bottom)))
+    return merged
+
+
+def plan_wiki_boundaries(
+    total: int,
+    columns: int,
+    protected: Sequence[tuple[float, float]],
+    *,
+    min_segment: int = 240,
+) -> list[int]:
+    """Pick column cut lines that do not run through tables or images.
+
+    ``protected`` holds page-coordinate top/bottom pairs of blocks that look
+    bad when sliced horizontally (tables, figures, large images). A cut inside
+    one of them is moved to the block's start or end, whichever is closer.
+    """
+    total = max(1, int(total))
+    columns = max(1, int(columns))
+    if columns <= 1:
+        return [0, total]
+    intervals = _merge_intervals(protected)
+    target = total / float(columns)
+    cuts: list[int] = []
+    previous = 0
+    for index in range(1, columns):
+        ideal = int(round(index * target))
+        lower = previous + max(1, int(min_segment))
+        upper = total - max(1, int(min_segment))
+        inside = any(top < ideal < bottom for top, bottom in intervals)
+        candidates = [] if inside else [ideal]
+        for top, bottom in intervals:
+            if top < ideal < bottom:
+                if lower <= top <= upper:
+                    candidates.append(int(round(top)))
+                if lower <= bottom <= upper:
+                    candidates.append(int(round(bottom)))
+        cut = min(candidates, key=lambda value: abs(value - ideal))
+        cut = max(lower, min(upper, cut))
+        if cut <= previous:
+            cut = min(upper, previous + int(target))
+        cuts.append(cut)
+        previous = cut
+    cuts.append(total)
+    return [0, *cuts]
+
 def stitch_wiki_columns(
     columns: Sequence[Path],
     output: Path,

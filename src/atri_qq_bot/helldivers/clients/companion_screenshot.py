@@ -21,7 +21,11 @@ from PIL import Image, UnidentifiedImageError
 from .._logging import logger
 
 from ..core.diagnostics import HEALTH
-from ..core.wiki_render import plan_wiki_columns, stitch_wiki_columns
+from ..core.wiki_render import (
+    plan_wiki_boundaries,
+    plan_wiki_columns,
+    stitch_wiki_columns,
+)
 
 COMPANION_ORIGIN = "https://helldiverscompanion.com/"
 COMPANION_HOST = "helldiverscompanion.com"
@@ -817,14 +821,57 @@ class CompanionPlaywrightClient:
                     )
                 )
                 columns = plan_wiki_columns(int(width), total, max_columns=max_columns)
-                slice_height = max(600, math.ceil(total / columns))
-                await page.set_viewport_size(
-                    {"width": int(width), "height": slice_height}
+                protected = await page.evaluate(
+                    """() => {
+                        const out = [];
+                        const headings = Array.from(document.querySelectorAll(
+                            ".mw-parser-output h2, .mw-parser-output h3, .mw-parser-output h4"
+                        ));
+                        for (const node of document.querySelectorAll(
+                            "table, figure, .mw-parser-output img, .infobox, .druid-infobox"
+                        )) {
+                            const rect = node.getBoundingClientRect();
+                            if (rect.height < 20 || rect.width < 20) continue;
+                            let top = window.scrollY + rect.top;
+                            if (node.tagName === "TABLE") {
+                                // 把紧邻的小标题和表格绑成一块，避免标题留在
+                                // 上一列、表头被切到下一列。
+                                let nearest = null;
+                                for (const heading of headings) {
+                                    const headingTop =
+                                        window.scrollY +
+                                        heading.getBoundingClientRect().top;
+                                    if (
+                                        headingTop < top &&
+                                        (nearest === null || headingTop > nearest)
+                                    ) {
+                                        nearest = headingTop;
+                                    }
+                                }
+                                if (nearest !== null && top - nearest < 400) {
+                                    top = nearest;
+                                }
+                            }
+                            out.push([
+                                top,
+                                window.scrollY + rect.bottom,
+                            ]);
+                        }
+                        return out;
+                    }"""
                 )
-                for index in range(columns):
-                    await page.evaluate(
-                        f"window.scrollTo(0, {index * slice_height})"
+                boundaries = plan_wiki_boundaries(
+                    total,
+                    columns,
+                    protected or [],
+                )
+                for index in range(len(boundaries) - 1):
+                    start = boundaries[index]
+                    height = max(1, boundaries[index + 1] - start)
+                    await page.set_viewport_size(
+                        {"width": int(width), "height": height}
                     )
+                    await page.evaluate(f"window.scrollTo(0, {start})")
                     await page.wait_for_timeout(250)
                     part = output.with_name(f".{output.name}.{index}.png")
                     await page.screenshot(path=str(part))
