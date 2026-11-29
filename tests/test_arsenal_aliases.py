@@ -154,6 +154,13 @@ def test_ultimatum_and_leveller_slang_is_indexed() -> None:
     assert "喷火车" in aliases["m-104-incinerator-frv"]
 
 
+def test_defoliation_tool_chainsaw_slang_is_indexed() -> None:
+    aliases = load_local_aliases()
+
+    assert "电锯" in aliases["cqc-9-defoliation-tool"]
+    assert "链锯剑" in aliases["cqc-9-defoliation-tool"]
+
+
 def test_ambiguous_aliases_are_removed_and_requested_ones_added() -> None:
     aliases = load_local_aliases()
 

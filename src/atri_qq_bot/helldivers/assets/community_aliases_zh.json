@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-29.7",
+  "version": "2026-11-29.8",
   "source": "Atri local curated Chinese community nicknames; official Simplified names for new items cross-checked against helldivers.wiki.gg zh wiki (1.007.203)",
   "entries": [
     {
@@ -892,7 +892,9 @@
       "equipmentId": "cqc-9-defoliation-tool",
       "aliases": [
         "除叶工具",
-        "除叶器"
+        "除叶器",
+        "电锯",
+        "链锯剑"
       ],
       "nameZh": "除叶工具"
     },
