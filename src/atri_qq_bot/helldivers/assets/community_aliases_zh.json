@@ -1,0 +1,602 @@
+{
+  "version": "2026-11-29.1",
+  "source": "Atri local curated Chinese community nicknames",
+  "entries": [
+    {
+      "equipmentId": "eagle-500kg-bomb",
+      "aliases": [
+        "飞鹰500",
+        "飞鹰500KG",
+        "飞鹰500公斤",
+        "500KG",
+        "500公斤"
+      ]
+    },
+    {
+      "equipmentId": "eagle-airstrike",
+      "aliases": [
+        "飞鹰空袭",
+        "飞鹰轰炸",
+        "空袭",
+        "飞鹰"
+      ]
+    },
+    {
+      "equipmentId": "eagle-cluster-bomb",
+      "aliases": [
+        "飞鹰空爆",
+        "飞鹰集束",
+        "集束",
+        "集束炸弹",
+        "集束弹"
+      ]
+    },
+    {
+      "equipmentId": "eagle-110mm-rocket-pods",
+      "aliases": [
+        "飞鹰110",
+        "飞鹰110MM",
+        "110火箭巢",
+        "火箭巢",
+        "飞鹰火箭巢"
+      ]
+    },
+    {
+      "equipmentId": "eagle-napalm-airstrike",
+      "aliases": [
+        "飞鹰火",
+        "飞鹰凝固汽油弹",
+        "飞鹰凝固弹",
+        "飞鹰火墙",
+        "凝固汽油弹"
+      ]
+    },
+    {
+      "equipmentId": "eagle-smoke-strike",
+      "aliases": [
+        "飞鹰烟",
+        "飞鹰烟雾",
+        "飞鹰烟幕"
+      ]
+    },
+    {
+      "equipmentId": "eagle-strafing-run",
+      "aliases": [
+        "飞鹰机枪",
+        "飞鹰扫射",
+        "机枪扫射"
+      ]
+    },
+    {
+      "equipmentId": "orbital-120mm-he-barrage",
+      "aliases": [
+        "轨道120",
+        "120火力网",
+        "轨道120火力网"
+      ]
+    },
+    {
+      "equipmentId": "orbital-380mm-he-barrage",
+      "aliases": [
+        "轨道380",
+        "380火力网",
+        "轨道380火力网"
+      ]
+    },
+    {
+      "equipmentId": "orbital-airburst-strike",
+      "aliases": [
+        "轨道空爆",
+        "轨爆"
+      ]
+    },
+    {
+      "equipmentId": "orbital-ems-strike",
+      "aliases": [
+        "轨道电",
+        "轨道电磁",
+        "轨道电磁冲击波"
+      ]
+    },
+    {
+      "equipmentId": "orbital-gas-strike",
+      "aliases": [
+        "轨道毒气",
+        "轨道毒",
+        "毒气攻击"
+      ]
+    },
+    {
+      "equipmentId": "orbital-gatling-barrage",
+      "aliases": [
+        "轨道加特林",
+        "轨道机枪",
+        "加特林火力网"
+      ]
+    },
+    {
+      "equipmentId": "orbital-illumination-flare",
+      "aliases": [
+        "轨道照明",
+        "照明弹"
+      ]
+    },
+    {
+      "equipmentId": "orbital-laser",
+      "aliases": [
+        "轨道激光",
+        "激光炮"
+      ]
+    },
+    {
+      "equipmentId": "orbital-napalm-barrage",
+      "aliases": [
+        "轨道火",
+        "轨道凝固汽油弹",
+        "轨道燃烧",
+        "轨道火墙"
+      ]
+    },
+    {
+      "equipmentId": "orbital-precision-strike",
+      "aliases": [
+        "轨道精准",
+        "精准攻击",
+        "轨道狙"
+      ]
+    },
+    {
+      "equipmentId": "orbital-railcannon-strike",
+      "aliases": [
+        "轨道炮",
+        "轨道磁轨",
+        "轨道自瞄"
+      ]
+    },
+    {
+      "equipmentId": "orbital-smoke-strike",
+      "aliases": [
+        "轨道烟",
+        "轨道烟雾",
+        "轨道烟幕"
+      ]
+    },
+    {
+      "equipmentId": "orbital-walking-barrage",
+      "aliases": [
+        "轨道游走",
+        "游走",
+        "轨道步行"
+      ]
+    },
+    {
+      "equipmentId": "e-at-12-anti-tank-emplacement",
+      "aliases": [
+        "轮椅炮",
+        "AT炮"
+      ]
+    },
+    {
+      "equipmentId": "e-gl-21-grenadier-battlement",
+      "aliases": [
+        "榴弹墙",
+        "掷弹墙"
+      ]
+    },
+    {
+      "equipmentId": "a-m-23-ems-mortar-sentry",
+      "aliases": [
+        "EMP迫击炮",
+        "电磁迫击炮"
+      ]
+    },
+    {
+      "equipmentId": "a-m-12-mortar-sentry",
+      "aliases": [
+        "迫击炮"
+      ]
+    },
+    {
+      "equipmentId": "a-mg-43-machine-gun-sentry",
+      "aliases": [
+        "机枪塔"
+      ]
+    },
+    {
+      "equipmentId": "a-g-16-gatling-sentry",
+      "aliases": [
+        "加特林塔"
+      ]
+    },
+    {
+      "equipmentId": "a-mls-4x-rocket-sentry",
+      "aliases": [
+        "火箭塔"
+      ]
+    },
+    {
+      "equipmentId": "b-1-supply-pack",
+      "aliases": [
+        "补给包",
+        "饭包"
+      ]
+    },
+    {
+      "equipmentId": "b-100-portable-hellbomb",
+      "aliases": [
+        "核弹背包",
+        "地狱火背包",
+        "便携核弹"
+      ]
+    },
+    {
+      "equipmentId": "exo-45-patriot-exosuit",
+      "aliases": [
+        "爱国者机甲",
+        "机枪机甲",
+        "爱国者"
+      ]
+    },
+    {
+      "equipmentId": "exo-49-emancipator-exosuit",
+      "aliases": [
+        "解放者机甲",
+        "机炮机甲"
+      ]
+    },
+    {
+      "equipmentId": "exo-51-lumberer-exosuit",
+      "aliases": [
+        "伐木机甲",
+        "伐木者"
+      ]
+    },
+    {
+      "equipmentId": "exo-55-breakthrough-exosuit",
+      "aliases": [
+        "突破机甲",
+        "突破"
+      ]
+    },
+    {
+      "equipmentId": "sh-20-ballistic-shield-backpack",
+      "aliases": [
+        "防弹盾",
+        "实弹盾",
+        "防弹背包"
+      ]
+    },
+    {
+      "equipmentId": "sh-32-shield-generator-pack",
+      "aliases": [
+        "蛋盾",
+        "护盾背包",
+        "护盾包"
+      ]
+    },
+    {
+      "equipmentId": "lift-182-warp-pack",
+      "aliases": [
+        "传送包"
+      ]
+    },
+    {
+      "equipmentId": "lift-850-jump-pack",
+      "aliases": [
+        "跳包",
+        "喷包"
+      ]
+    },
+    {
+      "equipmentId": "lift-860-hover-pack",
+      "aliases": [
+        "飞包",
+        "登山包"
+      ]
+    },
+    {
+      "equipmentId": "md-17-anti-tank-mines",
+      "aliases": [
+        "反坦克雷",
+        "AT雷"
+      ]
+    },
+    {
+      "equipmentId": "md-6-anti-personnel-minefield",
+      "aliases": [
+        "反步兵雷",
+        "人员雷"
+      ]
+    },
+    {
+      "equipmentId": "md-8-gas-mines",
+      "aliases": [
+        "毒地雷",
+        "毒雷"
+      ]
+    },
+    {
+      "equipmentId": "md-i4-incendiary-mines",
+      "aliases": [
+        "燃烧雷",
+        "火雷"
+      ]
+    },
+    {
+      "equipmentId": "fx-12-shield-generator-relay",
+      "aliases": [
+        "护盾中继",
+        "大盾",
+        "防护罩中继器"
+      ]
+    },
+    {
+      "equipmentId": "rl-77-airburst-rocket-launcher",
+      "aliases": [
+        "空爆",
+        "空爆火箭筒",
+        "空爆筒",
+        "空爆筒子",
+        "空爆火箭弹",
+        "空爆枪",
+        "RL77"
+      ]
+    },
+    {
+      "equipmentId": "eat-17-expendable-anti-tank",
+      "aliases": [
+        "次抛",
+        "EAT",
+        "筒子",
+        "一次性筒",
+        "消耗筒"
+      ]
+    },
+    {
+      "equipmentId": "gr-8-recoilless-rifle",
+      "aliases": [
+        "无后座",
+        "无后座力",
+        "无后座力炮",
+        "RR",
+        "无坐力炮"
+      ]
+    },
+    {
+      "equipmentId": "ac-8-autocannon",
+      "aliases": [
+        "AC8",
+        "AC-8"
+      ]
+    },
+    {
+      "equipmentId": "apw-1-anti-materiel-rifle",
+      "aliases": [
+        "反器材",
+        "AMR",
+        "反器材狙"
+      ]
+    },
+    {
+      "equipmentId": "arc-3-arc-thrower",
+      "aliases": [
+        "电枪",
+        "电弧枪"
+      ]
+    },
+    {
+      "equipmentId": "flam-40-flamethrower",
+      "aliases": [
+        "火筒",
+        "喷火器"
+      ]
+    },
+    {
+      "equipmentId": "gl-21-grenade-launcher",
+      "aliases": [
+        "榴弹",
+        "GL21"
+      ]
+    },
+    {
+      "equipmentId": "gl-28-belt-fed-grenade-launcher",
+      "aliases": [
+        "弹链榴弹",
+        "弹链榴弹发射器"
+      ]
+    },
+    {
+      "equipmentId": "gl-52-de-escalator",
+      "aliases": [
+        "电榴弹"
+      ]
+    },
+    {
+      "equipmentId": "mg-43-machine-gun",
+      "aliases": [
+        "MG43",
+        "MG-43",
+        "机枪"
+      ]
+    },
+    {
+      "equipmentId": "mg-206-heavy-machine-gun",
+      "aliases": [
+        "HMG",
+        "MG206"
+      ]
+    },
+    {
+      "equipmentId": "m-105-stalwart",
+      "aliases": [
+        "Stalwart",
+        "大机枪"
+      ]
+    },
+    {
+      "equipmentId": "las-98-laser-cannon",
+      "aliases": [
+        "激光加农",
+        "LAS98"
+      ]
+    },
+    {
+      "equipmentId": "las-99-quasar-cannon",
+      "aliases": [
+        "类星体",
+        "类星体炮",
+        "Quasar"
+      ]
+    },
+    {
+      "equipmentId": "faf-14-spear",
+      "aliases": [
+        "肥猫",
+        "长矛"
+      ]
+    },
+    {
+      "equipmentId": "mls-4x-commando",
+      "aliases": [
+        "四联火箭",
+        "Commando"
+      ]
+    },
+    {
+      "equipmentId": "sta-x3-w-a-s-p-launcher",
+      "aliases": [
+        "黄蜂",
+        "WASP",
+        "黄蜂发射器"
+      ]
+    },
+    {
+      "equipmentId": "ms-11-solo-silo",
+      "aliases": [
+        "单兵导弹井",
+        "单兵井",
+        "导弹井",
+        "单兵筒",
+        "单兵导弹"
+      ]
+    },
+    {
+      "equipmentId": "eat-411-leveller",
+      "aliases": [
+        "EAT411"
+      ]
+    },
+    {
+      "equipmentId": "eat-700-expendable-napalm",
+      "aliases": [
+        "燃烧次抛",
+        "EAT700",
+        "凝固汽油次抛"
+      ]
+    },
+    {
+      "equipmentId": "cqc-19-stun-lance",
+      "aliases": [
+        "电矛",
+        "电叉"
+      ]
+    },
+    {
+      "equipmentId": "cqc-20-breaching-hammer",
+      "aliases": [
+        "大锤"
+      ]
+    },
+    {
+      "equipmentId": "cqc-1-one-true-flag",
+      "aliases": [
+        "国旗"
+      ]
+    },
+    {
+      "equipmentId": "g-12-high-explosive",
+      "aliases": [
+        "高爆雷",
+        "高爆"
+      ]
+    },
+    {
+      "equipmentId": "g-6-frag",
+      "aliases": [
+        "破片雷",
+        "破片"
+      ]
+    },
+    {
+      "equipmentId": "g-4-gas",
+      "aliases": [
+        "毒气雷",
+        "毒气",
+        "毒气榴弹"
+      ]
+    },
+    {
+      "equipmentId": "g-3-smoke",
+      "aliases": [
+        "烟雾雷",
+        "烟雷"
+      ]
+    },
+    {
+      "equipmentId": "g-16-impact",
+      "aliases": [
+        "摔炮"
+      ]
+    },
+    {
+      "equipmentId": "g-109-urchin",
+      "aliases": [
+        "电雷"
+      ]
+    },
+    {
+      "equipmentId": "g-123-thermite",
+      "aliases": [
+        "铝热剂",
+        "仙女棒"
+      ]
+    },
+    {
+      "equipmentId": "g-sh-39-shield",
+      "aliases": [
+        "护盾雷"
+      ]
+    },
+    {
+      "equipmentId": "gp-20-ultimatum",
+      "aliases": [
+        "核弹手枪"
+      ]
+    },
+    {
+      "equipmentId": "p-4-senator",
+      "aliases": [
+        "左轮"
+      ]
+    },
+    {
+      "equipmentId": "p-113-verdict",
+      "aliases": [
+        "沙鹰"
+      ]
+    },
+    {
+      "equipmentId": "las-58-talon",
+      "aliases": [
+        "香蕉左轮",
+        "激光左轮"
+      ]
+    },
+    {
+      "equipmentId": "ted-63-dynamite",
+      "aliases": [
+        "C4"
+      ]
+    }
+  ]
+}

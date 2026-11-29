@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 from typing import Any, Final
 from collections.abc import Callable
+from functools import lru_cache
 
 import aiohttp
 
@@ -31,6 +32,9 @@ RAW_URLS: Final[tuple[str, ...]] = (
     "https://gh-proxy.org/https://raw.githubusercontent.com/SalmonC/HD2Tool/main/src/data/catalog.json",
     "https://cdn.jsdelivr.net/gh/SalmonC/HD2Tool@main/src/data/catalog.json",
     "https://raw.githubusercontent.com/SalmonC/HD2Tool/main/src/data/catalog.json",
+)
+LOCAL_ALIASES_PATH: Final[Path] = (
+    Path(__file__).resolve().parents[1] / "assets" / "community_aliases_zh.json"
 )
 ALIAS_URLS: Final[tuple[str, ...]] = (
     "https://gh-proxy.org/https://raw.githubusercontent.com/SalmonC/HD2Tool/main/"
@@ -336,6 +340,48 @@ def _contains_with_small_insertion(query: str, key: str, max_inserted: int = 2) 
     return (prefix >= 2 and suffix >= 1) or prefix >= 4 or suffix >= 4
 
 
+@lru_cache(maxsize=1)
+def load_local_aliases() -> dict[str, list[str]]:
+    """Load the small, reviewed Chinese nickname overlay.
+
+    Upstream community-aliases.json only covers a subset of common names.
+    This file is intentionally local so that slang can be reviewed and
+    expanded without waiting for an upstream release.
+    """
+    try:
+        payload = json.loads(LOCAL_ALIASES_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("读取本地装备俗称失败: %s", exc)
+        return {}
+    if not isinstance(payload, dict) or not isinstance(payload.get("entries"), list):
+        logger.warning("本地装备俗称格式无效")
+        return {}
+    aliases: dict[str, list[str]] = {}
+    for row in payload["entries"]:
+        if not isinstance(row, dict):
+            continue
+        item_id = str(row.get("equipmentId") or "").strip()
+        names = row.get("aliases")
+        if not item_id or not isinstance(names, list):
+            continue
+        bucket = aliases.setdefault(item_id, [])
+        for name in names:
+            if isinstance(name, str) and name.strip() and name.strip() not in bucket:
+                bucket.append(name.strip())
+    return aliases
+
+
+def _merge_alias_maps(*sources: dict[str, list[str]]) -> dict[str, list[str]]:
+    merged: dict[str, list[str]] = {}
+    for source in sources:
+        for item_id, names in source.items():
+            bucket = merged.setdefault(str(item_id), [])
+            for name in names:
+                if name not in bucket:
+                    bucket.append(name)
+    return merged
+
+
 def normalize_query(text: str) -> str:
     """规范化查询/索引键：去标点 + 去空格 + 全角转半角 + 大小写折叠。
 
@@ -548,7 +594,11 @@ class ArsenalClient:
         candidate = copy.copy(self)
         candidate._items = catalog["items"]
         candidate._data_version = str((catalog.get("meta") or {}).get("dataVersion") or "")
-        candidate._aliases = {row["equipmentId"]: list(row.get("aliases") or []) for row in aliases["entries"]}
+        upstream_aliases = {
+            row["equipmentId"]: list(row.get("aliases") or [])
+            for row in aliases["entries"]
+        }
+        candidate._aliases = _merge_alias_maps(upstream_aliases, load_local_aliases())
         candidate._build_index()
         return candidate
 
