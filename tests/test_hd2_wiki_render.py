@@ -110,3 +110,18 @@ def test_cmd_wiki_returns_image_when_screenshot_succeeds(tmp_path: Path) -> None
     assert len(messages) == 1
     assert messages[0].kind == "image"
     assert messages[0].content.endswith(".png")
+
+
+def test_plan_wiki_boundaries_avoids_tables() -> None:
+    from atri_qq_bot.helldivers.core.wiki_render import plan_wiki_boundaries
+
+    boundaries = plan_wiki_boundaries(
+        3000,
+        3,
+        [(900, 1100), (1900, 2050)],
+    )
+
+    assert boundaries[0] == 0
+    assert boundaries[-1] == 3000
+    assert not (900 < boundaries[1] < 1100)
+    assert not (1900 < boundaries[2] < 2050)
