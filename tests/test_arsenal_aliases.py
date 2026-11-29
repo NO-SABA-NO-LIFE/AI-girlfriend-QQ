@@ -114,6 +114,17 @@ def test_new_scope_and_event_aliases_are_reviewed() -> None:
     assert "解放者传承" in aliases["ar-23l-liberator-legacy"]
 
 
+def test_wiki_strategem_gaps_are_covered() -> None:
+    aliases = load_local_aliases()
+
+    assert "实弹狗" in aliases["ax-ar-23-guard-dog"]
+    assert "电狗" in aliases["ax-arc-3-k-9"]
+    assert "毒狗" in aliases["ax-tx-13-dog-breath"]
+    assert "磁小轨" in aliases["rs-422-railgun"]
+    assert "彩纸秀" in aliases["orbital-confetti"]
+    assert "定向护盾" in aliases["sh-51-directional-shield"]
+
+
 def test_ambiguous_aliases_are_removed_and_requested_ones_added() -> None:
     aliases = load_local_aliases()
 

@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-29.4",
+  "version": "2026-11-29.5",
   "source": "Atri local curated Chinese community nicknames; official Simplified names for new items cross-checked against helldivers.wiki.gg zh wiki (1.007.203)",
   "entries": [
     {
@@ -765,6 +765,234 @@
         "飞鹰掠过",
         "飞鹰通场"
       ]
+    },
+    {
+      "equipmentId": "40-k-meltagun",
+      "aliases": [
+        "40-K",
+        "热熔枪",
+        "热熔炮"
+      ],
+      "nameZh": "40-K热熔枪"
+    },
+    {
+      "equipmentId": "a-ac-8-autocannon-sentry",
+      "aliases": [
+        "机炮哨戒",
+        "机炮塔",
+        "AC8塔"
+      ],
+      "nameZh": "自动哨戒炮"
+    },
+    {
+      "equipmentId": "a-arc-3-tesla-tower",
+      "aliases": [
+        "电塔",
+        "特斯拉塔",
+        "电弧塔"
+      ],
+      "nameZh": "特斯拉塔"
+    },
+    {
+      "equipmentId": "a-flam-40-flame-sentry",
+      "aliases": [
+        "喷火哨戒",
+        "火焰塔",
+        "喷火塔"
+      ],
+      "nameZh": "火焰喷射哨戒炮"
+    },
+    {
+      "equipmentId": "a-gm-17-gas-mortar-sentry",
+      "aliases": [
+        "毒气迫击炮塔",
+        "毒迫哨戒",
+        "瓦斯迫击塔"
+      ],
+      "nameZh": "瓦斯迫击哨戒炮"
+    },
+    {
+      "equipmentId": "a-las-98-laser-sentry",
+      "aliases": [
+        "激光哨戒",
+        "激光塔",
+        "LAS98塔"
+      ],
+      "nameZh": "激光哨戒炮"
+    },
+    {
+      "equipmentId": "ax-ar-23-guard-dog",
+      "aliases": [
+        "实弹狗"
+      ],
+      "nameZh": "“护卫犬”"
+    },
+    {
+      "equipmentId": "ax-arc-3-k-9",
+      "aliases": [
+        "电狗",
+        "电弧狗"
+      ],
+      "nameZh": "“护卫犬”K-9"
+    },
+    {
+      "equipmentId": "ax-flam-75-hot-dog",
+      "aliases": [
+        "喷火狗",
+        "火狗",
+        "热狗"
+      ],
+      "nameZh": "热狗"
+    },
+    {
+      "equipmentId": "ax-las-5-rover",
+      "aliases": [
+        "激光狗",
+        "漫游车"
+      ],
+      "nameZh": "“护卫犬”漫游车"
+    },
+    {
+      "equipmentId": "ax-tx-13-dog-breath",
+      "aliases": [
+        "毒狗",
+        "腐息"
+      ],
+      "nameZh": "“护卫犬”腐息"
+    },
+    {
+      "equipmentId": "b-flam-80-cremator",
+      "aliases": [
+        "焚燃者",
+        "B/FLAM-80",
+        "背包喷火器"
+      ],
+      "nameZh": "焚燃者"
+    },
+    {
+      "equipmentId": "b-md-c4-pack",
+      "aliases": [
+        "C4背包",
+        "背包C4",
+        "C4包"
+      ],
+      "nameZh": "C4背包"
+    },
+    {
+      "equipmentId": "cqc-9-defoliation-tool",
+      "aliases": [
+        "除叶工具",
+        "除叶器"
+      ],
+      "nameZh": "除叶工具"
+    },
+    {
+      "equipmentId": "e-mg-101-hmg-emplacement",
+      "aliases": [
+        "阵地机枪",
+        "机枪支架",
+        "重机枪支架"
+      ],
+      "nameZh": "重机枪部署支架"
+    },
+    {
+      "equipmentId": "m-1000-maxigun",
+      "aliases": [
+        "重装机枪",
+        "M-1000",
+        "M1000"
+      ],
+      "nameZh": "重装机枪"
+    },
+    {
+      "equipmentId": "m-103-supply-frv",
+      "aliases": [
+        "补给FRV",
+        "补给车",
+        "M-103"
+      ],
+      "nameZh": "补给型快速侦察载具"
+    },
+    {
+      "equipmentId": "m-104-incinerator-frv",
+      "aliases": [
+        "喷火FRV",
+        "焚化车",
+        "M-104"
+      ],
+      "nameZh": "炽灼型快速侦察载具"
+    },
+    {
+      "equipmentId": "mgx-42-bullet-storm",
+      "aliases": [
+        "子弹风暴",
+        "MGX-42",
+        "MGX42"
+      ],
+      "nameZh": "子弹风暴"
+    },
+    {
+      "equipmentId": "orbital-confetti",
+      "aliases": [
+        "彩纸秀",
+        "彩纸",
+        "轨道彩纸"
+      ],
+      "nameZh": "轨道彩纸秀"
+    },
+    {
+      "equipmentId": "plas-45-epoch",
+      "aliases": [
+        "纪元",
+        "PLAS-45",
+        "PLAS45"
+      ],
+      "nameZh": "纪元"
+    },
+    {
+      "equipmentId": "rs-422-railgun",
+      "aliases": [
+        "磁小轨",
+        "磁轨炮",
+        "RS-422"
+      ],
+      "nameZh": "磁轨炮"
+    },
+    {
+      "equipmentId": "s-11-speargun",
+      "aliases": [
+        "矛枪",
+        "鱼叉枪",
+        "S-11"
+      ],
+      "nameZh": "矛枪"
+    },
+    {
+      "equipmentId": "sh-51-directional-shield",
+      "aliases": [
+        "定向护盾",
+        "定向盾",
+        "SH-51"
+      ],
+      "nameZh": "定向护盾"
+    },
+    {
+      "equipmentId": "td-220-bastion-mk-xvi",
+      "aliases": [
+        "堡垒",
+        "TD-220",
+        "堡垒MK16"
+      ],
+      "nameZh": "堡垒Mk XVI"
+    },
+    {
+      "equipmentId": "tx-41-sterilizer",
+      "aliases": [
+        "灭菌器",
+        "TX-41",
+        "TX41"
+      ],
+      "nameZh": "TX-41灭菌器"
     }
   ]
 }
