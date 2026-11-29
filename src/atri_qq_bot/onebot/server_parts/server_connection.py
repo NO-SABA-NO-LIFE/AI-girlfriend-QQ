@@ -36,7 +36,7 @@ from ...toolbox_parts.visual_origin import stamp_visual_segments
 from ...voice import VoiceCallStore, VoiceManager
 from .. import server as _server
 from ..material_bucket import material_wait_seconds
-from ..message_batch import _merge_message_batch
+from ..message_batch import _is_message_batch_boundary, _merge_message_batch
 from ..message_parser import (
     extract_plain_text,
     is_group_increase_event,
@@ -1189,18 +1189,36 @@ class OneBotConnectionMixin:
             await self._handle_event(websocket, event)
 
     async def _conversation_worker(self, queue_id: str) -> None:
-        """合并同一发送者的连续输入，再串行处理。"""
+        """合并同一发送者的连续普通输入，再串行处理。
+
+        戳一戳/入群通知虽然也会被归一化成 ``post_type=message``，但它们是
+        独立事件，不能和普通聊天合批，否则专用处理标记会被最后一条事件
+        覆盖或丢失。这里以通知事件为合批边界，保持原始入队顺序。
+        """
         queue = self._conversation_queues[queue_id]
+        pending_event: tuple[Any, dict[str, Any]] | None = None
         try:
             while True:
-                try:
-                    websocket, event = await asyncio.wait_for(
-                        queue.get(),
-                        timeout=_server.QUEUE_IDLE_TIMEOUT_SECONDS,
-                    )
-                except asyncio.TimeoutError:
-                    if queue.empty():
-                        break
+                if pending_event is not None:
+                    websocket, event = pending_event
+                    pending_event = None
+                else:
+                    try:
+                        websocket, event = await asyncio.wait_for(
+                            queue.get(),
+                            timeout=_server.QUEUE_IDLE_TIMEOUT_SECONDS,
+                        )
+                    except asyncio.TimeoutError:
+                        if queue.empty():
+                            break
+                        continue
+
+                if _is_message_batch_boundary(event):
+                    # 通知是独立事件：立即处理，不等待普通消息的防抖窗口。
+                    async with self._conversation_event_lock(queue_id):
+                        await self._handle_event(websocket, {
+                            **event, "_atri_material_elapsed_ms": 0,
+                        })
                     continue
 
                 batch = [(websocket, event)]
@@ -1212,9 +1230,13 @@ class OneBotConnectionMixin:
                 await asyncio.sleep(base_wait)
                 while True:
                     try:
-                        batch.append(queue.get_nowait())
+                        item = queue.get_nowait()
                     except asyncio.QueueEmpty:
                         break
+                    if _is_message_batch_boundary(item[1]):
+                        pending_event = item
+                        break
+                    batch.append(item)
 
                 if wait_seconds > base_wait and not any(
                     _event_has_visual_material(item) for _, item in batch
@@ -1225,21 +1247,26 @@ class OneBotConnectionMixin:
                                 item = await queue.get()
                         except TimeoutError:
                             break
+                        if _is_message_batch_boundary(item[1]):
+                            pending_event = item
+                            break
                         batch.append(item)
                         if _event_has_visual_material(item[1]):
-                            while not queue.empty():
-                                batch.append(queue.get_nowait())
+                            while True:
+                                try:
+                                    extra = queue.get_nowait()
+                                except asyncio.QueueEmpty:
+                                    break
+                                if _is_message_batch_boundary(extra[1]):
+                                    pending_event = extra
+                                    break
+                                batch.append(extra)
                             break
 
-                if (
-                    getattr(config, "image_attribution_enabled", False)
-                    or getattr(config, "visual_history_refs_enabled", False)
-                    or getattr(config, "sticker_capture_defer", False)
-                ):
-                    batch = [
-                        (source, stamp_visual_segments(item, message_order=index))
-                        for index, (source, item) in enumerate(batch)
-                    ]
+                batch = [
+                    (source, stamp_visual_segments(item, message_order=index))
+                    for index, (source, item) in enumerate(batch)
+                ]
                 merged_websocket, merged_event = _merge_message_batch(batch)
                 merged_event = {
                     **merged_event,
@@ -1250,6 +1277,8 @@ class OneBotConnectionMixin:
                 async with self._conversation_event_lock(queue_id):
                     await self._handle_event(merged_websocket, merged_event)
         finally:
+            if pending_event is not None:
+                queue.put_nowait(pending_event)
             if queue.empty():
                 self._conversation_queues.pop(queue_id, None)
             else:

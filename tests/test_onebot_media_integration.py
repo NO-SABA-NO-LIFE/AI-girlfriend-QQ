@@ -149,6 +149,165 @@ def test_notice_events_serialize_per_sender():
     assert calls == ["a", "b"]
 
 
+@pytest.mark.parametrize("notice_kind", ["poke", "group_increase"])
+@pytest.mark.parametrize("order", ["notice_first", "notice_middle"])
+def test_notice_events_are_not_merged_with_ordinary_messages(
+    tmp_path, monkeypatch, notice_kind, order
+):
+    server = object.__new__(onebot.OneBotServer)
+    server.config = SimpleNamespace(bot_qq=100000001)
+    server._conversation_queues = {}
+    server._conversation_workers = {}
+    server._message_tasks = set()
+    captured: list[dict[str, object]] = []
+
+    async def capture(_websocket, event):
+        captured.append(event)
+
+    server._handle_event = capture
+    monkeypatch.setattr(onebot, "MESSAGE_DEBOUNCE_SECONDS", 0.02)
+    monkeypatch.setattr(onebot, "QUEUE_IDLE_TIMEOUT_SECONDS", 0.05)
+
+    actor = 10001 if notice_kind == "poke" else 10002
+
+    def ordinary(message_id, text):
+        return {
+            "post_type": "message", "message_type": "group", "self_id": 100000001,
+            "group_id": 20001, "user_id": actor, "message_id": message_id,
+            "message": [
+                {"type": "text", "data": {"text": text}},
+                {"type": "image", "data": {"file": f"{message_id}.png"}},
+            ],
+        }
+
+    def notice():
+        if notice_kind == "poke":
+            return {
+                "post_type": "notice", "notice_type": "notify", "sub_type": "poke",
+                "self_id": 100000001, "user_id": actor, "target_id": 100000001,
+                "group_id": 20001,
+            }
+        return {
+            "post_type": "notice", "notice_type": "group_increase",
+            "self_id": 100000001, "user_id": actor, "group_id": 20001,
+            "nickname": "新人",
+        }
+
+    async def scenario():
+        first = ordinary(101, "第一句")
+        second = ordinary(102, "第二句")
+        if order == "notice_first":
+            events = [notice(), first]
+        else:
+            events = [first, notice(), second]
+        for event in events:
+            await server.handle_payload(object(), json.dumps(event))
+        await asyncio.sleep(0.1)
+
+    asyncio.run(scenario())
+
+    flag = "_atri_poke_event" if notice_kind == "poke" else "_atri_group_increase_event"
+    assert len(captured) == (2 if order == "notice_first" else 3)
+    notice_index = 0 if order == "notice_first" else 1
+    assert captured[notice_index].get(flag) is True
+    assert all(event.get(flag) is not True for index, event in enumerate(captured)
+               if index != notice_index)
+    ordinary_events = [event for index, event in enumerate(captured)
+                       if index != notice_index]
+    expected_ids = [101] if order == "notice_first" else [101, 102]
+    expected_texts = ["第一句"] if order == "notice_first" else ["第一句", "第二句"]
+    assert [event["message_id"] for event in ordinary_events] == expected_ids
+    assert all(
+        any(segment.get("type") == "text" and segment["data"].get("text") == text
+            for segment in event["message"])
+        for event, text in zip(ordinary_events, expected_texts)
+    )
+    assert all(
+        any(segment.get("type") == "image" for segment in event["message"])
+        for event in ordinary_events
+    )
+
+
+@pytest.mark.parametrize(
+    ("old_count", "pending_remains", "delivery"),
+    [(1, False, "confirmed"), (1, True, "failed"), (1, True, "partial"), (3, True, "confirmed")],
+)
+def test_legacy_pending_cleanup_only_consumes_analyzed_image(
+    tmp_path, monkeypatch, old_count, pending_remains, delivery
+):
+    server, engine = _media_server(
+        tmp_path,
+        image_attribution_enabled=False,
+        group_recent_visual_enabled=True,
+    )
+    contexts: list[ToolAnalysisResult] = []
+    original_analyze = server.tools.analyze
+
+    async def capture_analyze(event, question, caller, **options):
+        result = await original_analyze(event, question, caller, **options)
+        contexts.append(result)
+        return result
+
+    async def fake_image_ref(_ref, _caller, user_question="", *, deadline=None):
+        return ToolAnalysisResult(
+            "image", "direct",
+            findings=["图片内容分析：测试画面"],
+            visual_kind="image", visual_status="verified",
+            visual_data=b"image", visual_source="test",
+        )
+
+    async def reply(*_args, **_kwargs):
+        return "收到"
+
+    async def send(*_args, **_kwargs):
+        if delivery == "failed":
+            return ""
+        if delivery == "partial":
+            return server_delivery._PartialDelivery("收到")
+        return "收到"
+
+    monkeypatch.setattr(server.tools, "analyze", capture_analyze)
+    monkeypatch.setattr(server.tools, "_analyze_image_ref", fake_image_ref)
+    monkeypatch.setattr(server, "send_reply", send)
+    monkeypatch.setattr(server, "_duplicate_group_content", lambda *_args: False)
+    monkeypatch.setattr(engine, "reply", reply)
+
+    def image_event(message_id, filename):
+        return {
+            "post_type": "message", "message_type": "group", "self_id": 10001,
+            "group_id": 20001, "user_id": 10002, "message_id": message_id,
+            "message": [{"type": "image", "data": {"file": filename}}],
+        }
+
+    async def scenario():
+        for index in range(old_count):
+            await server._handle_event(
+                object(), stamp_visual_segments(image_event(100 + index, f"old{index}.png"))
+            )
+        current = image_event(200, "current.png")
+        current["message"].append({"type": "at", "data": {"qq": "10001"}})
+        await server._handle_event(object(), stamp_visual_segments(current))
+
+    asyncio.run(scenario())
+
+    context = contexts[-1]
+    tracked_keys = {origin.key for origin in context.image_tracking}
+    if old_count == 3:
+        assert ("200", 0) not in tracked_keys
+    else:
+        assert ("200", 0) in tracked_keys
+    assert context.image_origins == []
+    bucket = server._pending_group_visual_events.get("group:20001:user:10002")
+    if pending_remains:
+        assert bucket is not None
+        assert any(
+            segment.get("data", {}).get("file") == "current.png"
+            for segment in bucket[-1][1]["message"]
+        )
+    else:
+        assert bucket is None
+
+
 def _media_server(tmp_path, **options):
     config = BotConfig(
         bot_qq=10001, host="127.0.0.1", port=8765, reply_mode=options.pop("reply_mode", "mention"),
@@ -196,6 +355,10 @@ def test_quote_prefetch_and_analysis_share_context_validation(tmp_path, monkeypa
         parsed.append((question, [seg for seg in incoming["message"] if is_visual_segment(seg)]))
 
     async def send(*_args, **_kwargs):
+        if delivery == "failed":
+            return ""
+        if delivery == "partial":
+            return server_delivery._PartialDelivery("收到")
         return "收到"
 
     monkeypatch.setattr(server, "call_action_and_wait", get_message)

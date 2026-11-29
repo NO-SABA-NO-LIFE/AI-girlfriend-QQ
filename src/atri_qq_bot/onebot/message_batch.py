@@ -4,6 +4,14 @@ from copy import deepcopy
 from typing import Any
 
 
+_BATCH_BOUNDARY_FLAGS = ("_atri_poke_event", "_atri_group_increase_event")
+
+
+def _is_message_batch_boundary(event: dict[str, Any]) -> bool:
+    """Return whether this normalized notice must stay outside a message batch."""
+    return any(bool(event.get(flag)) for flag in _BATCH_BOUNDARY_FLAGS)
+
+
 def _merge_message_batch(
     batch: list[tuple[Any, dict[str, Any]]],
 ) -> tuple[Any, dict[str, Any]]:
@@ -11,6 +19,8 @@ def _merge_message_batch(
         raise ValueError("empty message batch")
     if len(batch) == 1:
         return batch[0]
+    if any(_is_message_batch_boundary(event) for _, event in batch):
+        raise ValueError("notice events must not be merged into a message batch")
 
     websocket = batch[-1][0]
     merged = dict(batch[-1][1])

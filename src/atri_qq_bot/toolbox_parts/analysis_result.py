@@ -62,6 +62,12 @@ class ToolAnalysisResult:
     # Archival evidence is deliberately excluded from prompt_context and repr.
     knowledge_materials: list[dict[str, Any]] = field(default_factory=list, repr=False, compare=False)
     image_origins: list[ImageOrigin] = field(default_factory=list)
+    # 兼容模式（IMAGE_ATTRIBUTION_ENABLED=false）不把归属写进 prompt，但发送
+    # 成功后的待用图清理仍需要知道本轮真正分析了哪些原消息/图段。该字段只
+    # 用于内部记账，不参与 prompt_context、失败兜底或视觉追问。
+    image_tracking: list[ImageOrigin] = field(
+        default_factory=list, repr=False, compare=False
+    )
     dropped_images: list[ImageOrigin] = field(default_factory=list)
     image_results: list[ToolAnalysisResult | None] = field(default_factory=list, repr=False, compare=False)
 

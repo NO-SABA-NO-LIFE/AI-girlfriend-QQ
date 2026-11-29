@@ -54,6 +54,9 @@ class _SegmentRef:
     group_id: str = ""
     busid: Any = None
     image_origin: ImageOrigin | None = None
+    # 兼容模式不把归属写进 prompt，但仍要保留原消息/图段身份，
+    # 供发送成功后判断待用图是否真的被本轮分析过。
+    tracking_origin: ImageOrigin | None = None
 
     @property
     def label(self) -> str:
@@ -133,8 +136,18 @@ def _collect_request(
                 request.has_image_only = request.has_image_only or is_image
                 ref = _segment_ref("image" if is_image else "sticker", data, event)
                 if is_image or ref.url or ref.file or ref.file_id or ref.summary or ref.name:
-                    if image_attribution:
-                        ref = replace(ref, image_origin=image_origin_from_segment(segment, index=index))
+                    tracking = image_origin_from_segment(segment, index=index)
+                    if not tracking.message_id:
+                        tracking = replace(
+                            tracking,
+                            message_id=str(event.get("message_id") or ""),
+                            segment_index=index,
+                        )
+                    ref = replace(
+                        ref,
+                        image_origin=tracking if image_attribution else None,
+                        tracking_origin=tracking,
+                    )
                     request.image_refs.append(ref)
                 if not is_image and (ref.summary or ref.name):
                     if not image_attribution or not data.get(ORIGIN_META_KEY):
