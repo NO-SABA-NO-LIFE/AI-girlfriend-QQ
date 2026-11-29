@@ -3,6 +3,7 @@ from __future__ import annotations
 from atri_qq_bot.helldivers.clients.arsenal_client import (
     ArsenalClient,
     _merge_alias_maps,
+    load_local_alias_preferences,
     load_local_aliases,
     load_local_descriptions,
 )
@@ -36,6 +37,15 @@ def test_local_aliases_merge_without_losing_upstream_names() -> None:
         "空爆",
         "空爆火箭筒",
     ]
+
+
+def test_empty_local_alias_entry_clears_upstream_name() -> None:
+    merged = _merge_alias_maps(
+        {"cqc-20-breaching-hammer": ["大锤"]},
+        {"cqc-20-breaching-hammer": []},
+    )
+
+    assert merged["cqc-20-breaching-hammer"] == []
 
 
 def test_primary_candidate_merges_upstream_and_local_aliases() -> None:
@@ -250,3 +260,92 @@ def test_alias_search_returns_the_weapon_and_not_the_eagle() -> None:
     assert client.search("空爆火箭筒")[0]["id"] == "rl-77-airburst-rocket-launcher"
     assert client.search("飞鹰空爆")[0]["id"] == "eagle-cluster-bomb"
     assert client.search("飞鹰空袭")[0]["id"] == "eagle-airstrike"
+
+
+def test_enemy_alias_ids_are_scoped_and_populated() -> None:
+    aliases = load_local_aliases()
+
+    enemy_aliases = {
+        key: value for key, value in aliases.items() if key.startswith("enemy:")
+    }
+
+    assert len(enemy_aliases) >= 60
+    for key, values in enemy_aliases.items():
+        assert key.count(":") == 1
+        assert values
+        assert all(value.strip() for value in values)
+        assert len(values) == len(set(values))
+
+
+def test_enemy_alias_covers_common_callouts() -> None:
+    aliases = load_local_aliases()
+
+    assert "泰坦" in aliases["enemy:bile titan"]
+    assert "黑牛" in aliases["enemy:charger"]
+    assert "白牛" in aliases["enemy:charger behemoth"]
+    assert "跳虫" in aliases["enemy:hunter"]
+    assert "炮艇" in aliases["enemy:gunship"]
+    assert "AT-AT" in aliases["enemy:factory strider"]
+    assert "电锯人" in aliases["enemy:berserker"]
+    assert "僵尸" in aliases["enemy:voteless"]
+    assert "探机" in aliases["enemy:watcher"]
+
+
+def test_enemy_alias_multi_target_nicknames_are_reviewed() -> None:
+    aliases = load_local_aliases()
+    owners: dict[str, set[str]] = {}
+    for key, values in aliases.items():
+        if not key.startswith("enemy:"):
+            continue
+        for value in values:
+            owners.setdefault(value, set()).add(key)
+
+    shared = {value for value, keys in owners.items() if len(keys) > 1}
+
+    assert shared == {
+        "指挥官",
+        "牛牛",
+        "坦克",
+        "无畏",
+        "双足",
+        "小兵",
+        "探机",
+        "小探机",
+        "妙脆角",
+    }
+
+
+def test_enemy_alias_overlap_with_equipment_is_resolved() -> None:
+    aliases = load_local_aliases()
+
+    assert "大锤" not in aliases["cqc-20-breaching-hammer"]
+    assert "大锤" in aliases["enemy:crusher"]
+
+
+def test_alias_preferences_cover_shared_enemy_nicknames() -> None:
+    preferred = load_local_alias_preferences()
+
+    assert preferred["指挥官"] == "enemy:alpha commander"
+    assert preferred["牛牛"] == "enemy:charger behemoth"
+    assert preferred["双足"] == "enemy:reinforced scout strider"
+
+
+def test_shared_enemy_nickname_prefers_reviewed_unit() -> None:
+    client = object.__new__(ArsenalClient)
+    client._preferred = load_local_alias_preferences()
+
+    brood = {"id": "enemy:brood commander", "nameZh": "虫族指挥官"}
+    alpha = {"id": "enemy:alpha commander", "nameZh": "阿尔法指挥官"}
+    charger = {"id": "enemy:charger", "nameZh": "强袭虫"}
+    behemoth = {"id": "enemy:charger behemoth", "nameZh": "巨兽级强袭虫"}
+    scout = {"id": "enemy:scout strider", "nameZh": "侦察纵步者"}
+    reinforced = {"id": "enemy:reinforced scout strider", "nameZh": "强化侦察纵步者"}
+    client._index = {
+        "指挥官": [brood, alpha],
+        "牛牛": [charger, behemoth],
+        "双足": [scout, reinforced],
+    }
+
+    assert client.search("指挥官")[0]["id"] == "enemy:alpha commander"
+    assert client.search("牛牛")[0]["id"] == "enemy:charger behemoth"
+    assert client.search("双足")[0]["id"] == "enemy:reinforced scout strider"
