@@ -375,6 +375,32 @@ def load_local_aliases() -> dict[str, list[str]]:
 
 
 @lru_cache(maxsize=1)
+def load_local_alias_preferences() -> dict[str, str]:
+    """Load reviewed tie-breakers for nicknames shared by several entries.
+
+    The overlay maps a nickname to the entry that should be returned first
+    when a query matches that nickname exactly.
+    """
+    try:
+        payload = json.loads(LOCAL_ALIASES_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("读取本地俗称优先级失败: %s", exc)
+        return {}
+    raw = payload.get("preferred") if isinstance(payload, dict) else None
+    if not isinstance(raw, dict):
+        return {}
+    preferred: dict[str, str] = {}
+    for alias, item_id in raw.items():
+        if not isinstance(alias, str) or not isinstance(item_id, str):
+            continue
+        alias = alias.strip()
+        item_id = item_id.strip()
+        if alias and item_id:
+            preferred[alias] = item_id
+    return preferred
+
+
+@lru_cache(maxsize=1)
 def load_local_names() -> dict[str, str]:
     """Load reviewed Simplified Chinese names for items absent from HD2Tool.
 
@@ -401,10 +427,17 @@ def load_local_names() -> dict[str, str]:
 
 
 def _merge_alias_maps(*sources: dict[str, list[str]]) -> dict[str, list[str]]:
+    """Merge alias maps; an empty later entry explicitly clears a name."""
     merged: dict[str, list[str]] = {}
     for source in sources:
         for item_id, names in source.items():
-            bucket = merged.setdefault(str(item_id), [])
+            item_id = str(item_id)
+            existing = merged.get(item_id)
+            if not names and existing:
+                # A reviewed empty list wins over upstream names.
+                merged[item_id] = []
+                continue
+            bucket = merged.setdefault(item_id, [])
             for name in names:
                 if name not in bucket:
                     bucket.append(name)
@@ -604,6 +637,7 @@ class ArsenalClient:
         self._items: list[dict[str, Any]] = []
         self._enemies: list[dict[str, Any]] = []
         self._aliases: dict[str, list[str]] = {}
+        self._preferred: dict[str, str] = {}
         self._index: dict[str, list[dict[str, Any]]] = {}
         self._merged_items: list[dict[str, Any]] = []
         self._refresh_task: asyncio.Task | None = None
@@ -726,6 +760,7 @@ class ArsenalClient:
             for row in aliases["entries"]
         }
         candidate._aliases = _merge_alias_maps(upstream_aliases, load_local_aliases())
+        candidate._preferred = load_local_alias_preferences()
         candidate._local_names = load_local_names()
         candidate._build_index()
         return candidate
@@ -1210,6 +1245,7 @@ class ArsenalClient:
             return False
         # Publish only after both payloads and the complete index are usable.
         self._items, self._aliases = candidate._items, candidate._aliases
+        self._preferred = candidate._preferred
         self._data_version = candidate._data_version
         self._index, self._merged_items = candidate._index, candidate._merged_items
         return True
@@ -1532,6 +1568,20 @@ class ArsenalClient:
                 return self._aliases[alias_id]
         return []
 
+    def _preferred_first(
+        self, items: list[dict[str, Any]], query: str
+    ) -> list[dict[str, Any]]:
+        """Put the reviewed default entry first for a shared nickname."""
+        preferred = getattr(self, "_preferred", None) or {}
+        target = preferred.get(query) or preferred.get(str(query or "").strip().casefold())
+        if not target:
+            return items
+        head = [item for item in items if str(item.get("id")) == target]
+        if not head:
+            return items
+        tail = [item for item in items if str(item.get("id")) != target]
+        return head + tail
+
     def search(self, query: str, limit: int = 8) -> list[dict[str, Any]]:
         """Exact names can return several categories; never hide helmet/armor twins."""
         q = str(query or "").strip().casefold()
@@ -1540,7 +1590,7 @@ class ArsenalClient:
         qn = normalize_query(q)
         exact = self._index.get(q) or self._index.get(qn)
         if exact:
-            return exact[:limit]
+            return self._preferred_first(exact, qn)[:limit]
         match = re.match(r"^([a-z]+[0-9]+)", qn)
         prefix = match[1] if match and len(match[1]) >= 3 else ""
         found: list[dict[str, Any]] = []
