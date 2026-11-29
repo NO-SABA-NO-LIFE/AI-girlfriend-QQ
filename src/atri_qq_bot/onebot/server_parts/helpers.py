@@ -252,6 +252,18 @@ def _typing_delay(config: Any, text: Any) -> float:
     return min(ceiling, max(pause_min, typing_seconds + pause))
 
 
+def _message_gap_delay(config: Any, next_kind: str, text: Any) -> float:
+    """Return the pause before the next outgoing bubble.
+
+    Stickers, faces and images are not typed; giving them the previous text's
+    typing time makes a long reply delay its expression by up to the configured
+    ceiling.  Text-to-text bubbles keep the human-like typing pause.
+    """
+    if str(next_kind or "").lower() in {"sticker", "face", "image"}:
+        return _send_delay(config)
+    return _typing_delay(config, text)
+
+
 def _first_reply_delay(config: Any, text: Any) -> float:
     """首条回复前的停顿：看到消息 → 起手打字 → 发出，比段间间隔更长也更随机。"""
     speed = max(0.5, float(getattr(config, "typing_chars_per_second", 5.5) or 5.5))

@@ -51,6 +51,7 @@ from .helpers import (
     _event_has_visual_material,
     _is_visual_followup,
     _merge_pending_visual_event,
+    _message_gap_delay,
     _message_queue_id,
     _nickname,
     _onebot_action_error_detail,
@@ -1079,9 +1080,14 @@ class OneBotDeliveryMixin:
                 delivered_parts.append(fallback_text)
 
             if index < len(outgoing) - 1:
-                # 下一条要等"把这一条打完"的时间，长消息等得久、短句更干脆。
+                # 文字后接表情/图片/QQ表情时，不按"把文字打完"的时长等待；
+                # 否则长回复会把表情压后到 TYPING_MAX_DELAY_SECONDS 秒。
                 await _pause_before_delivery(
-                    _typing_delay(self.config, _outgoing_delay_text([message], fallback_text)),
+                    _message_gap_delay(
+                        self.config,
+                        outgoing[index + 1].kind,
+                        _outgoing_delay_text([message], fallback_text),
+                    ),
                     delivery_deadline,
                     len(outgoing) - index - 1,
                 )
