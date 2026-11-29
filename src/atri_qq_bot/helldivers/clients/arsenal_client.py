@@ -371,6 +371,32 @@ def load_local_aliases() -> dict[str, list[str]]:
     return aliases
 
 
+@lru_cache(maxsize=1)
+def load_local_names() -> dict[str, str]:
+    """Load reviewed Simplified Chinese names for items absent from HD2Tool.
+
+    New warbond/superstore items reach the catalog through the dionatha
+    supplement with an empty ``nameZh``.  The nickname overlay carries the
+    official Chinese name so both display and Chinese lookup stay native.
+    """
+    try:
+        payload = json.loads(LOCAL_ALIASES_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("读取本地装备中文名失败: %s", exc)
+        return {}
+    if not isinstance(payload, dict) or not isinstance(payload.get("entries"), list):
+        return {}
+    names: dict[str, str] = {}
+    for row in payload["entries"]:
+        if not isinstance(row, dict):
+            continue
+        item_id = str(row.get("equipmentId") or "").strip()
+        name = str(row.get("nameZh") or "").strip()
+        if item_id and name:
+            names[item_id] = name
+    return names
+
+
 def _merge_alias_maps(*sources: dict[str, list[str]]) -> dict[str, list[str]]:
     merged: dict[str, list[str]] = {}
     for source in sources:
@@ -599,6 +625,7 @@ class ArsenalClient:
             for row in aliases["entries"]
         }
         candidate._aliases = _merge_alias_maps(upstream_aliases, load_local_aliases())
+        candidate._local_names = load_local_names()
         candidate._build_index()
         return candidate
 
@@ -1327,6 +1354,16 @@ class ArsenalClient:
 
     def _build_index(self) -> None:
         index: dict[str, list[dict[str, Any]]] = {}
+        local_names = getattr(self, "_local_names", None) or load_local_names()
+
+        # dionatha-only rows start with nameZh=""; fill the reviewed official
+        # Chinese name before merging so the deep-copied display row keeps it.
+        for item in (*self._items, *self._dionatha_items):
+            item_id = str(item.get("id") or "")
+            lookup_id = item_id.removeprefix("dionatha:")
+            if not item.get("nameZh") and local_names.get(lookup_id):
+                item["nameZh"] = local_names[lookup_id]
+
         merged = merge_equipment(self._items, self._dionatha_items, getattr(self, "_data_version", ""))
 
         def put(key: str, item: dict[str, Any]) -> None:
@@ -1341,7 +1378,11 @@ class ArsenalClient:
             kind = PRODUCT_KIND_ZH.get(str(item.get("productKind")), "")
             names = [str(item.get(field) or "") for field in ("nameZh", "nameEn", "model", "id", "slug")]
             names += [str(name) for name in item.get("alternateNames") or []]
-            names += self._aliases.get(str(item.get("id") or ""), [])
+            item_id = str(item.get("id") or "")
+            for alias_id in dict.fromkeys(
+                (item_id, item_id.removeprefix("dionatha:"), f"dionatha:{item_id}")
+            ):
+                names += self._aliases.get(alias_id, [])
             names += item.get("_search_ids") or []
             for name in names:
                 put(name, item)
@@ -1365,7 +1406,13 @@ class ArsenalClient:
         self._index = index
 
     def aliases_for(self, item_id: str) -> list[str]:
-        return self._aliases.get(str(item_id or ""), [])
+        item_id = str(item_id or "")
+        for alias_id in dict.fromkeys(
+            (item_id, item_id.removeprefix("dionatha:"), f"dionatha:{item_id}")
+        ):
+            if alias_id in self._aliases:
+                return self._aliases[alias_id]
+        return []
 
     def search(self, query: str, limit: int = 8) -> list[dict[str, Any]]:
         """Exact names can return several categories; never hide helmet/armor twins."""

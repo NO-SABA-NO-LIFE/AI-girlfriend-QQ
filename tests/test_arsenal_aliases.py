@@ -76,6 +76,42 @@ def test_primary_candidate_merges_upstream_and_local_aliases() -> None:
     assert candidate.search("空爆火箭筒")[0]["id"] == "rl-77-airburst-rocket-launcher"
 
 
+def test_new_dionatha_item_gets_local_chinese_name_and_alias() -> None:
+    client = object.__new__(ArsenalClient)
+    client._dionatha_items = [
+        {
+            "id": "dionatha:ar-11-arbitrator",
+            "nameZh": "",
+            "nameEn": "AR-11 Arbitrator",
+            "productKind": "primary-weapon",
+            "_collection": "weapons",
+            "slug": "ar-11-arbitrator",
+        }
+    ]
+    client._enemies = []
+    catalog = {"meta": {"dataVersion": "test"}, "items": []}
+    upstream = {"entries": []}
+
+    candidate = client._primary_candidate(catalog, upstream)
+
+    result = candidate.search("仲裁者")[0]
+    assert result["id"] == "dionatha:ar-11-arbitrator"
+    assert result["nameZh"] == "AR-11 仲裁者"
+    assert "仲裁者" in candidate.aliases_for(result["id"])
+    assert candidate.search("AR11")[0]["id"] == "dionatha:ar-11-arbitrator"
+
+
+def test_new_scope_and_event_aliases_are_reviewed() -> None:
+    aliases = load_local_aliases()
+
+    assert "尖峰" in aliases["amw-20-apex"]
+    assert "巅峰" in aliases["amw-20-apex"]
+    assert "风暴漩涡" in aliases["td-110-maelstrom"]
+    assert "炮手FRV" in aliases["m-102-gunner-frv"]
+    assert "飞鹰毒气" in aliases["eagle-gas-airstrike"]
+    assert "解放者传承" in aliases["ar-23l-liberator-legacy"]
+
+
 def test_alias_search_returns_the_weapon_and_not_the_eagle() -> None:
     client = object.__new__(ArsenalClient)
     client._index = {}
