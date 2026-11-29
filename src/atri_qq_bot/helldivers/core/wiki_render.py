@@ -27,8 +27,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 #wiki-page {
-  width: 1920px;
-  max-width: 1920px;
+  width: 2300px;
+  max-width: 2300px;
   margin: 0 auto;
   padding: 24px 28px 72px;
   box-sizing: border-box;
@@ -62,7 +62,7 @@ def compose_wiki_html(
     *,
     title: str,
     base_url: str,
-    content_width: int = 1920,
+    content_width: int = 2300,
 ) -> str:
     """把 MediaWiki ``headhtml`` / ``text`` 组装成本地截图文档。
 
