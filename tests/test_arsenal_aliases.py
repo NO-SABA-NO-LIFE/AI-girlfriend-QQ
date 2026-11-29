@@ -3,6 +3,7 @@ from __future__ import annotations
 from atri_qq_bot.helldivers.clients.arsenal_client import (
     ArsenalClient,
     _merge_alias_maps,
+    load_local_alias_preferred_kinds,
     load_local_alias_preferences,
     load_local_aliases,
     load_local_descriptions,
@@ -320,6 +321,38 @@ def test_enemy_alias_overlap_with_equipment_is_resolved() -> None:
 
     assert "大锤" not in aliases["cqc-20-breaching-hammer"]
     assert "大锤" in aliases["enemy:crusher"]
+
+
+def test_bare_tank_alias_belongs_to_player_vehicles() -> None:
+    aliases = load_local_aliases()
+
+    assert "坦克" in aliases["td-110-maelstrom"]
+    assert "坦克" in aliases["td-220-bastion-mk-xvi"]
+    assert load_local_alias_preferred_kinds()["坦克"] == "equipment"
+
+
+def test_bare_tank_query_returns_player_vehicles_only() -> None:
+    client = object.__new__(ArsenalClient)
+    client._preferred = {}
+    client._preferred_kinds = load_local_alias_preferred_kinds()
+
+    enemies = [
+        {"id": "enemy:annihilator tank", "productKind": "enemy"},
+        {"id": "enemy:barrager tank", "productKind": "enemy"},
+        {"id": "enemy:shredder tank", "productKind": "enemy"},
+    ]
+    vehicles = [
+        {"id": "td-110-maelstrom", "productKind": "stratagem"},
+        {"id": "td-220-bastion-mk-xvi", "productKind": "stratagem"},
+    ]
+    client._index = {"坦克": enemies + vehicles}
+
+    found = client.search("坦克")
+
+    assert [item["id"] for item in found] == [
+        "td-110-maelstrom",
+        "td-220-bastion-mk-xvi",
+    ]
 
 
 def test_alias_preferences_cover_shared_enemy_nicknames() -> None:
