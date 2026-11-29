@@ -311,8 +311,7 @@
     {
       "equipmentId": "md-8-gas-mines",
       "aliases": [
-        "毒地雷",
-        "毒雷"
+        "毒地雷"
       ]
     },
     {
@@ -530,6 +529,7 @@
     {
       "equipmentId": "g-4-gas",
       "aliases": [
+        "毒雷",
         "毒气雷",
         "毒气"
       ]

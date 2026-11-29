@@ -17,6 +17,13 @@ def test_local_aliases_cover_common_hd2_nicknames() -> None:
     assert "飞鹰500" in aliases["eagle-500kg-bomb"]
 
 
+def test_poison_mine_and_gas_grenade_aliases_are_split() -> None:
+    aliases = load_local_aliases()
+
+    assert "毒雷" in aliases["g-4-gas"]
+    assert "毒雷" not in aliases["md-8-gas-mines"]
+
+
 def test_local_aliases_merge_without_losing_upstream_names() -> None:
     merged = _merge_alias_maps(
         {"rl-77-airburst-rocket-launcher": ["上游别名"]},
