@@ -90,6 +90,7 @@ class ToolboxRequestMixin:
         visual_ocr_confidence = 0.0
         visual_fallback_available = False
         image_origins: list[ImageOrigin] = []
+        image_tracking: list[ImageOrigin] = []
         image_results: list[ToolAnalysisResult | None] = []
         first_image: ToolAnalysisResult | None = None
         loop = asyncio.get_running_loop()
@@ -206,9 +207,18 @@ class ToolboxRequestMixin:
             if not allow_vision:
                 continue
             origin = image_ref.image_origin
+            tracking = origin or image_ref.tracking_origin
             if stage_expired():
+                tracking_entry = (
+                    replace(tracking, status="skipped", reason="stage_budget")
+                    if tracking is not None else None
+                )
+                if tracking_entry is not None:
+                    image_tracking.append(tracking_entry)
                 if origin is not None:
-                    image_origins.append(replace(origin, status="skipped", reason="stage_budget"))
+                    image_origins.append(tracking_entry or replace(
+                        origin, status="skipped", reason="stage_budget"
+                    ))
                     image_results.append(None)
                 continue
             started_at = loop.time()
@@ -228,8 +238,16 @@ class ToolboxRequestMixin:
                 if image_deadline is None:
                     raise
                 limitations.append("图片分析超过时限。")
+                tracking_entry = (
+                    replace(tracking, reason="timeout", elapsed_ms=int((loop.time() - started_at) * 1000))
+                    if tracking is not None else None
+                )
+                if tracking_entry is not None:
+                    image_tracking.append(tracking_entry)
                 if origin is not None:
-                    image_origins.append(replace(origin, reason="timeout", elapsed_ms=int((loop.time() - started_at) * 1000)))
+                    image_origins.append(tracking_entry or replace(
+                        origin, reason="timeout", elapsed_ms=int((loop.time() - started_at) * 1000)
+                    ))
                     image_results.append(None)
                 continue
             result = await self._verify_image_identity(result, image_deadline)
@@ -238,14 +256,24 @@ class ToolboxRequestMixin:
             read_levels.append(result.read_level)
             findings.extend(result.findings)
             track_visual_result(result)
+            evidence_level = {
+                "verified": "verified", "ocr_only": "ocr_only", "metadata_only": "metadata_only",
+            }.get(result.visual_status, "none")
+            status = {
+                "verified": "analyzed", "ocr_only": "analyzed", "metadata_only": "metadata_only",
+            }.get(evidence_level, "unavailable")
+            tracking_entry = (
+                replace(
+                    tracking, status=status, evidence_level=evidence_level,
+                    reason="unavailable" if evidence_level == "none" else "",
+                    elapsed_ms=int((loop.time() - started_at) * 1000),
+                )
+                if tracking is not None else None
+            )
+            if tracking_entry is not None:
+                image_tracking.append(tracking_entry)
             if origin is not None:
-                evidence_level = {
-                    "verified": "verified", "ocr_only": "ocr_only", "metadata_only": "metadata_only",
-                }.get(result.visual_status, "none")
-                status = {
-                    "verified": "analyzed", "ocr_only": "analyzed", "metadata_only": "metadata_only",
-                }.get(evidence_level, "unavailable")
-                image_origins.append(replace(
+                image_origins.append(tracking_entry or replace(
                     origin, status=status, evidence_level=evidence_level,
                     reason="unavailable" if evidence_level == "none" else "",
                     elapsed_ms=int((loop.time() - started_at) * 1000),
@@ -311,6 +339,7 @@ class ToolboxRequestMixin:
             knowledge_materials=knowledge_materials,
             full_text_requested=any(result and result.full_text_requested for result in image_results),
             image_origins=image_origins,
+            image_tracking=image_tracking,
             image_results=image_results,
             dropped_images=request.dropped_images if allow_vision else [],
         )

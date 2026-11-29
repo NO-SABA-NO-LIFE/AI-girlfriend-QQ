@@ -32,6 +32,8 @@ from ...toolbox_parts.visual_origin import (
     is_visual_segment,
     segment_data,
     stamp_visual_segments,
+    visual_origin_key_from_segment,
+    visual_origin_keys,
 )
 from ...voice import VoiceRequest, split_spoken_text
 from .. import server as _server
@@ -507,6 +509,7 @@ class OneBotDeliveryMixin:
         event: dict[str, Any],
         origins: Sequence[ImageOrigin],
         legacy_visual: dict[str, Any] | None = None,
+        tracked_origins: Sequence[ImageOrigin] = (),
     ) -> None:
         """Remove only images used in the acknowledged reply."""
         key = _pending_visual_key(event)
@@ -517,8 +520,36 @@ class OneBotDeliveryMixin:
         if not bucket:
             return
         if bucket.maxlen == 1:
-            if bucket[-1][1] is legacy_visual:
+            if not legacy_visual or bucket[-1][1] is not legacy_visual:
+                return
+            used = {
+                origin.key for origin in tracked_origins
+                if origin.message_id and origin.segment_index >= 0
+                and origin.evidence_level != "none"
+            }
+            pending_keys = visual_origin_keys(legacy_visual)
+            if not pending_keys & used:
+                # The single slot holds an image that was not actually read
+                # this turn (for example B was dropped because three recent
+                # images filled the analysis limit). Keep it for the next turn.
+                return
+            remaining_keys = pending_keys - used
+            if not remaining_keys:
                 pending.pop(key)
+                return
+            fallback_message_id = str(legacy_visual.get("message_id") or "")
+            remaining_segments = []
+            for index, segment in enumerate(
+                _message_to_segments(legacy_visual.get("message"))
+            ):
+                if is_visual_segment(segment) and visual_origin_key_from_segment(
+                    segment, index=index, fallback_message_id=fallback_message_id
+                ) in used:
+                    continue
+                remaining_segments.append(segment)
+            stored_at = bucket[-1][0]
+            bucket.clear()
+            bucket.append((stored_at, {**legacy_visual, "message": remaining_segments}))
             return
         sender_id = str(event.get("user_id") or "")
         used = {

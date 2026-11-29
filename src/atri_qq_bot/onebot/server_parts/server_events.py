@@ -920,6 +920,7 @@ class OneBotEventMixin:
                 max_bytes=getattr(self.config, "toolbox_vision_max_bytes", 8_000_000),
             )
         attributed_images = getattr(tool_context, "image_origins", ())
+        tracked_images = getattr(tool_context, "image_tracking", ()) or attributed_images
         if (
             getattr(tool_context, "visual_kind", "") not in {"image", "sticker"}
             or getattr(tool_context, "visual_status", "") not in {"verified", "ocr_only", "metadata_only"}
@@ -1311,7 +1312,9 @@ class OneBotEventMixin:
         if isinstance(delivered_text, _PartialDelivery):
             sent_sticker = False
         elif delivered_text:
-            self._mark_pending_group_visual_consumed(event, attributed_images, legacy_pending_visual)
+            self._mark_pending_group_visual_consumed(
+                event, attributed_images, legacy_pending_visual, tracked_images
+            )
         if proactive_ambient:
             # 主回复已确认发出：这时才把主动搭话的冷却时间落账。
             self._finish_ambient_claim(event, delivered=True)

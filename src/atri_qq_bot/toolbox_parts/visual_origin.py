@@ -151,3 +151,29 @@ def image_origin_from_segment(
         message_order=_integer(data.get(MESSAGE_ORDER_META_KEY), 0),
         origin=origin if origin in IMAGE_ORIGIN_PRIORITY else "legacy_other",
     )
+
+
+def visual_origin_key_from_segment(
+    segment: dict[str, Any], *, index: int, fallback_message_id: str = ""
+) -> tuple[str, int]:
+    """Locate a visual segment even when it was not stamped with metadata."""
+    data = segment_data(segment)
+    return (
+        _text(data.get(MESSAGE_ID_META_KEY)) or _text(fallback_message_id),
+        _integer(data.get(SEGMENT_INDEX_META_KEY), index),
+    )
+
+
+def visual_origin_keys(event: dict[str, Any]) -> set[tuple[str, int]]:
+    """Return all visual-segment keys carried by one normalized event."""
+    message = event.get("message")
+    if not isinstance(message, list):
+        return set()
+    fallback_message_id = _text(event.get("message_id"))
+    return {
+        visual_origin_key_from_segment(
+            segment, index=index, fallback_message_id=fallback_message_id
+        )
+        for index, segment in enumerate(message)
+        if is_visual_segment(segment)
+    }
