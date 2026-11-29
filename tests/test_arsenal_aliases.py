@@ -4,6 +4,7 @@ from atri_qq_bot.helldivers.clients.arsenal_client import (
     ArsenalClient,
     _merge_alias_maps,
     load_local_aliases,
+    load_local_descriptions,
 )
 
 
@@ -110,6 +111,60 @@ def test_new_scope_and_event_aliases_are_reviewed() -> None:
     assert "炮手FRV" in aliases["m-102-gunner-frv"]
     assert "飞鹰毒气" in aliases["eagle-gas-airstrike"]
     assert "解放者传承" in aliases["ar-23l-liberator-legacy"]
+
+
+def test_new_equipment_has_local_chinese_card_descriptions() -> None:
+    descriptions = load_local_descriptions()
+
+    assert "下挂霰弹枪" in descriptions["ar-11-arbitrator"]
+    assert "燃烧区域" in descriptions["g-8-immolation"]
+    assert "履带" in descriptions["td-110-maelstrom"]
+    assert "20 毫米" in descriptions["amw-20-apex"]
+
+
+def test_dionatha_card_type_and_acquisition_are_localized() -> None:
+    weapon = ArsenalClient._dionatha_to_item(
+        "weapons",
+        {
+            "name": "AR-11 Arbitrator",
+            "slug": "ar-11-arbitrator",
+            "category": "primary",
+            "subcategory": "assault_rifle",
+            "source": {
+                "type": "warbond",
+                "page": 1,
+                "warbondId": "ironclad-democracy",
+                "cost": {"currency": "medals", "amount": 35},
+            },
+        },
+        "test",
+        {},
+    )
+    assert weapon is not None
+    assert weapon["productKind"] == "primary-weapon"
+    assert weapon["weaponType"] == "突击步枪"
+    assert weapon["acquisition"] == {
+        "kind": "warbond",
+        "page": 1,
+        "itemMedals": 35,
+        "warbondId": "ironclad-democracy",
+    }
+
+    vehicle = ArsenalClient._dionatha_to_item(
+        "stratagems",
+        {
+            "name": "TD-110 Maelstrom",
+            "slug": "td-110-maelstrom",
+            "kind": "vehicle",
+            "source": {"type": "event"},
+        },
+        "test",
+        {},
+    )
+    assert vehicle is not None
+    assert vehicle["productKind"] == "vehicle"
+    assert vehicle["weaponType"] == "载具"
+    assert vehicle["acquisition"]["kind"] == "event"
 
 
 def test_alias_search_returns_the_weapon_and_not_the_eagle() -> None:
