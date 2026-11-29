@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-29.6",
+  "version": "2026-11-29.7",
   "source": "Atri local curated Chinese community nicknames; official Simplified names for new items cross-checked against helldivers.wiki.gg zh wiki (1.007.203)",
   "entries": [
     {
@@ -477,7 +477,9 @@
     {
       "equipmentId": "eat-411-leveller",
       "aliases": [
-        "EAT411"
+        "EAT411",
+        "核次抛",
+        "大通牒"
       ]
     },
     {
@@ -565,7 +567,9 @@
     {
       "equipmentId": "gp-20-ultimatum",
       "aliases": [
-        "核弹手枪"
+        "核弹手枪",
+        "核手",
+        "通牒"
       ]
     },
     {
@@ -928,8 +932,7 @@
         "喷火FRV",
         "焚化车",
         "M-104",
-        "喷火车",
-        "火车"
+        "喷火车"
       ],
       "nameZh": "炽灼型快速侦察载具"
     },
