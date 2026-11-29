@@ -136,12 +136,22 @@ def test_turret_and_vehicle_player_slang_is_indexed() -> None:
     assert "激光炮塔" in aliases["a-las-98-laser-sentry"]
     assert "餐车" in aliases["m-103-supply-frv"]
     assert "喷火车" in aliases["m-104-incinerator-frv"]
-    assert "火车" in aliases["m-104-incinerator-frv"]
     assert "背包加特林" in aliases["m-1000-maxigun"]
     assert "重装加特林" in aliases["m-1000-maxigun"]
     assert "次抛机枪" in aliases["mgx-42-bullet-storm"]
     assert "抹茶吹风机" in aliases["tx-41-sterilizer"]
     assert "抹茶发射器" in aliases["tx-41-sterilizer"]
+
+
+def test_ultimatum_and_leveller_slang_is_indexed() -> None:
+    aliases = load_local_aliases()
+
+    assert "核手" in aliases["gp-20-ultimatum"]
+    assert "通牒" in aliases["gp-20-ultimatum"]
+    assert "核次抛" in aliases["eat-411-leveller"]
+    assert "大通牒" in aliases["eat-411-leveller"]
+    assert "火车" not in aliases["m-104-incinerator-frv"]
+    assert "喷火车" in aliases["m-104-incinerator-frv"]
 
 
 def test_ambiguous_aliases_are_removed_and_requested_ones_added() -> None:
