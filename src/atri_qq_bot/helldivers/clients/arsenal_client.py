@@ -309,6 +309,29 @@ def _edit_distance_le1(a: str, b: str) -> bool:
     return True
 
 
+def _contains_with_small_insertion(query: str, key: str, max_inserted: int = 2) -> bool:
+    """Match a query that is a key with one short inserted segment.
+
+    Chinese equipment names are often shortened by dropping a middle phrase,
+    e.g. ``单兵导弹井`` for ``单兵导弹发射井``.  Requiring a shared prefix and
+    suffix keeps this from matching unrelated names that merely share one
+    character.
+    """
+    inserted = len(key) - len(query)
+    if inserted <= 0 or inserted > max_inserted:
+        return False
+    prefix = 0
+    while prefix < len(query) and prefix < len(key) and query[prefix] == key[prefix]:
+        prefix += 1
+    suffix = 0
+    while (
+        suffix < len(query) - prefix
+        and query[-1 - suffix] == key[-1 - suffix]
+    ):
+        suffix += 1
+    return prefix >= 2 and suffix >= 1 and prefix + suffix == len(query)
+
+
 def normalize_query(text: str) -> str:
     """规范化查询/索引键：去标点 + 去空格 + 全角转半角 + 大小写折叠。
 
@@ -1317,6 +1340,16 @@ class ArsenalClient:
         if not found and len(q) >= 4 and re.search(r"[\u4e00-\u9fff]", q):
             for key, bucket in self._index.items():
                 if abs(len(key) - len(q)) <= 1 and _edit_distance_le1(q, key):
+                    for item in bucket:
+                        if id(item) not in seen:
+                            seen.add(id(item))
+                            found.append(item)
+                if len(found) >= limit:
+                    break
+        if not found and len(qn) >= 5 and re.search(r"[\u4e00-\u9fff]", qn):
+            for key, bucket in self._index.items():
+                candidate_key = normalize_query(key)
+                if _contains_with_small_insertion(qn, candidate_key):
                     for item in bucket:
                         if id(item) not in seen:
                             seen.add(id(item))
