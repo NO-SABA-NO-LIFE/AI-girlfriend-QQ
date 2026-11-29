@@ -9,6 +9,7 @@ import math
 import time
 import uuid
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,11 +22,13 @@ from ...message_plan import (
 )
 from ...music import SingingDecision
 from ...toolbox_parts.visual_origin import (
+    ImageOrigin,
     MESSAGE_ID_META_KEY,
     MESSAGE_ORDER_META_KEY,
     ORIGIN_META_KEY,
     SEGMENT_INDEX_META_KEY,
     SENDER_NAME_META_KEY as SENDER_NAME_META_KEY,
+    image_origin_from_segment,
     is_visual_segment,
     segment_data,
     stamp_visual_segments,
@@ -59,6 +62,27 @@ from .helpers import (
 )
 
 LOGGER = logging.getLogger("atri.onebot")
+
+_SEND_RESERVE_SECONDS = 1.0
+
+
+class _DeliveryDeadlineExceeded(TimeoutError):
+    """The turn ended before a OneBot send was acknowledged."""
+
+
+class _PartialDelivery(str):
+    """The acknowledged text of a reply that stopped before completion."""
+
+
+async def _pause_before_delivery(
+    delay: float, deadline: float | None, sends_left: int = 1,
+) -> None:
+    if deadline is not None:
+        remaining = deadline - asyncio.get_running_loop().time()
+        delay = min(delay, remaining / sends_left - _SEND_RESERVE_SECONDS)
+    if delay > 0:
+        await asyncio.sleep(delay)
+
 
 # 群内重复内容去重窗口：该秒数内意思相同的消息只回复一次。
 GROUP_DEDUP_WINDOW_SECONDS = 120.0
@@ -478,17 +502,40 @@ class OneBotDeliveryMixin:
         store[key] = now
         return True
 
-    def _mark_pending_group_visual_consumed(self, event: dict[str, Any]) -> None:
-        """一轮图片已经被实际回复消费后，清掉该用户待复用的旧图。
-
-        这个清单位是“图先到、文字后到”时的补偿路径；如果图片本身已经
-        触发并完成了一次回复，再把它留给下一条普通文本会造成重复识图或
-        归属错配。
-        """
+    def _mark_pending_group_visual_consumed(
+        self,
+        event: dict[str, Any],
+        origins: Sequence[ImageOrigin],
+        legacy_visual: dict[str, Any] | None = None,
+    ) -> None:
+        """Remove only images used in the acknowledged reply."""
         key = _pending_visual_key(event)
-        pending = getattr(self, "_pending_group_visual_events", None)
-        if key and pending is not None:
-            pending.pop(key, None)
+        if not key or not (origins or legacy_visual):
+            return
+        pending = self._pending_group_visual_events
+        bucket = pending.get(key)
+        if not bucket:
+            return
+        if bucket.maxlen == 1:
+            if bucket[-1][1] is legacy_visual:
+                pending.pop(key)
+            return
+        sender_id = str(event.get("user_id") or "")
+        used = {
+            origin.key for origin in origins
+            if origin.sender_id == sender_id and origin.message_id and origin.evidence_level != "none"
+        }
+        if not used:
+            return
+        remaining = [
+            item for item in bucket
+            if image_origin_from_segment(item[1], index=-1).key not in used
+        ]
+        if remaining:
+            bucket.clear()
+            bucket.extend(remaining)
+        else:
+            pending.pop(key)
 
     def _remember_pending_group_visual(self, event: dict[str, Any]) -> None:
         key = _pending_visual_key(event)
@@ -706,22 +753,26 @@ class OneBotDeliveryMixin:
         key = _pending_visual_key(event)
         if not key:
             return analysis_event
-        pending = self._pending_group_visual_events.pop(key, None)
+        pending = self._pending_group_visual_events.get(key)
         if not pending or _event_has_visual_material(event):
             return analysis_event
         cutoff = time.time() - _server.PENDING_GROUP_VISUAL_TTL_SECONDS
+        while pending and pending[0][0] < cutoff:
+            pending.popleft()
+        if not pending:
+            self._pending_group_visual_events.pop(key, None)
+            return analysis_event
         if not getattr(self.config, "image_attribution_enabled", True):
-            at, previous = pending[-1]
-            if pending.maxlen == 1 and focus_event is None and at >= cutoff:
+            if pending.maxlen == 1 and focus_event is None:
+                _, previous = pending[-1]
                 return _merge_pending_visual_event(previous, event, image_attribution=False)
             return analysis_event
         if pending.maxlen != 8:
             return analysis_event
         visual_segments = []
-        for order, (at, segment) in enumerate(pending):
-            if at >= cutoff:
-                data = {**segment_data(segment), MESSAGE_ORDER_META_KEY: order}
-                visual_segments.append({**segment, "data": data})
+        for order, (_, segment) in enumerate(pending):
+            data = {**segment_data(segment), MESSAGE_ORDER_META_KEY: order}
+            visual_segments.append({**segment, "data": data})
         return {
             **analysis_event,
             "message": visual_segments + [
@@ -749,6 +800,10 @@ class OneBotDeliveryMixin:
             return ""
 
         delivered_segments: list[str] = []
+        # Leave time to send the unsent text if synthesis or record delivery stalls.
+        voice_deadline = (
+            delivery_deadline - _SEND_RESERVE_SECONDS if delivery_deadline is not None else None
+        )
         for index, text in enumerate(segments):
             segment_started_at = time.monotonic()
             segment_request = replace(request, text=text)
@@ -757,7 +812,7 @@ class OneBotDeliveryMixin:
                     conversation_id,
                     segment_request,
                     enforce_cooldown=index == 0,
-                    delivery_deadline=delivery_deadline,
+                    delivery_deadline=voice_deadline,
                 )
                 self._log_voice_event(
                     event,
@@ -774,29 +829,8 @@ class OneBotDeliveryMixin:
                     model_type="voice",
                     model_name=self._delivery_model_name("voice"),
                     first_delay=index == 0,
-                    delivery_deadline=delivery_deadline,
+                    delivery_deadline=voice_deadline,
                 )
-                if not delivered:
-                    # 音频文件已经生成，但 NapCat 可能拒绝了 record 上传。
-                    # 不能因为语音通道失败而吞掉已经生成好的回复文本。
-                    remaining_text = _voice_remaining_text(
-                        request.text,
-                        segments,
-                        delivered_segments,
-                        index,
-                    )
-                    text_delivered = await self.send_reply(
-                        websocket,
-                        event,
-                        [OutgoingMessage("text", remaining_text)],
-                        model_type="voice",
-                        model_name=self._delivery_model_name("voice"),
-                        delivery_deadline=delivery_deadline,
-                    )
-                    if text_delivered:
-                        return "".join(delivered_segments) + text_delivered
-                    return ""
-                delivered_segments.append(text)
             except Exception as exc:
                 LOGGER.error(
                     "语音分段合成失败：conversation=%s segment=%s error=%s",
@@ -811,35 +845,31 @@ class OneBotDeliveryMixin:
                     error=exc,
                     elapsed_ms=(time.monotonic() - segment_started_at) * 1000,
                 )
-                # TTS 是可选的呈现方式，不应成为回复链路的单点故障。
-                # 已成功发送的语音不再重复；只把尚未发送的部分转成文本。
-                remaining_text = _voice_remaining_text(
-                    request.text,
-                    segments,
-                    delivered_segments,
-                    index,
-                )
-                text_delivered = await self.send_reply(
-                    websocket,
-                    event,
-                    [OutgoingMessage("text", remaining_text)],
-                    model_type="voice",
-                    model_name=self._delivery_model_name("voice"),
-                    delivery_deadline=delivery_deadline,
-                )
-                if text_delivered:
-                    return "".join(delivered_segments) + text_delivered
-                return ""
+                break
+            if not delivered:
+                break
+            delivered_segments.append(text)
             if index < len(segments) - 1:
-                delay = _send_delay(self.config)
-                if delivery_deadline is not None:
-                    remaining = delivery_deadline - asyncio.get_running_loop().time()
-                    if remaining <= 0:
-                        break
-                    delay = min(delay, remaining)
-                if delay > 0:
-                    await asyncio.sleep(delay)
-        return str(request.text or "").strip()
+                await _pause_before_delivery(_send_delay(self.config), voice_deadline)
+        else:
+            return str(request.text or "").strip()
+
+        # The already acknowledged speech stays in the history even if the
+        # text fallback also fails. Only send the part that was not heard.
+        remaining_text = _voice_remaining_text(request.text, segments, delivered_segments, index)
+        text_delivered = await self.send_reply(
+            websocket,
+            event,
+            [OutgoingMessage("text", remaining_text)],
+            model_type="voice",
+            model_name=self._delivery_model_name("voice"),
+            first_delay=delivery_deadline is None,
+            delivery_deadline=delivery_deadline,
+        )
+        confirmed_speech = "".join(delivered_segments)
+        if text_delivered:
+            return confirmed_speech + text_delivered
+        return _PartialDelivery(confirmed_speech)
 
     async def _synthesize_voice_segment(
         self,
@@ -906,22 +936,25 @@ class OneBotDeliveryMixin:
         if normalized_model_type not in {"chat", "vision", "voice"}:
             normalized_model_type = "voice" if any(item.kind == "record" for item in outgoing) else "chat"
         delivered_parts: list[str] = []
-        sent_any = False
 
-        async def pause(delay: float, pauses_left: int) -> None:
-            if delivery_deadline is not None:
-                remaining = delivery_deadline - asyncio.get_running_loop().time()
-                delay = min(delay, remaining / pauses_left)
-            if delay > 0:
-                await asyncio.sleep(delay)
+        def record_deadline(message: OutgoingMessage) -> None:
+            self._record_delivery_event(
+                event, message=message, model_type=normalized_model_type, model_name=model_name,
+                status="failed", error="delivery_deadline",
+            )
+            LOGGER.warning(
+                "OneBot 发送超过本轮截止时间：message_type=%s user=%s group=%s kind=%s",
+                event.get("message_type"), event.get("user_id"), event.get("group_id"), message.kind,
+            )
 
         if outgoing and first_delay:
             # 真人不会在消息到达的同一瞬间发出回复：先停顿"看到消息 + 起手打字"。
             # 语音分段逐段调用本方法，由调用方用 first_delay=False 关掉重复停顿。
-            await pause(
+            await _pause_before_delivery(
                 _server._first_reply_delay(
                     self.config, _outgoing_delay_text(outgoing, fallback_text)
                 ),
+                delivery_deadline,
                 len(outgoing),
             )
         # 指令返图合并：开关开启且这一组里含图片时，把文字和图片拼成一条消息
@@ -931,16 +964,19 @@ class OneBotDeliveryMixin:
             and len(outgoing) > 1
             and any(item.kind == "image" for item in outgoing)
         ):
-            delivered = await self._send_merged_reply(
-                websocket,
-                event,
-                outgoing,
-                group_quote=group_quote,
-                collect_ids=collect_ids,
-                delivery_deadline=delivery_deadline,
-            )
-            self._mark_pending_group_visual_consumed(event)
-            return delivered
+            try:
+                return await self._send_merged_reply(
+                    websocket,
+                    event,
+                    outgoing,
+                    group_quote=group_quote,
+                    collect_ids=collect_ids,
+                    delivery_deadline=delivery_deadline,
+                )
+            except _DeliveryDeadlineExceeded:
+                for message in outgoing:
+                    record_deadline(message)
+                return ""
         for index, message in enumerate(outgoing):
             try:
                 # 引用+@只加在第一个气泡，后续气泡不带前缀，避免重复刷屏。
@@ -959,17 +995,9 @@ class OneBotDeliveryMixin:
                 ):
                     collect_ids.append(message_id)
                 self._record_delivery_event(event, message=message, model_type=normalized_model_type, model_name=model_name, status="success")
-                sent_any = True
-            except TimeoutError:
-                self._record_delivery_event(event, message=message, model_type=normalized_model_type, model_name=model_name, status="failed", error="delivery_deadline")
-                LOGGER.warning(
-                    "OneBot 发送超过本轮截止时间：message_type=%s user=%s group=%s kind=%s",
-                    event.get("message_type"),
-                    event.get("user_id"),
-                    event.get("group_id"),
-                    message.kind,
-                )
-                return ""
+            except _DeliveryDeadlineExceeded:
+                record_deadline(message)
+                return _PartialDelivery("\n".join(delivered_parts).strip())
             except Exception as exc:
                 self._record_delivery_event(event, message=message, model_type=normalized_model_type, model_name=model_name, status="failed", error=str(exc))
                 LOGGER.error(
@@ -995,6 +1023,9 @@ class OneBotDeliveryMixin:
                             websocket, event, text_fallback, **fallback_kwargs
                         )
                         self._record_delivery_event(event, message=text_fallback, model_type=normalized_model_type, model_name=model_name, status="success")
+                    except _DeliveryDeadlineExceeded:
+                        record_deadline(text_fallback)
+                        return _PartialDelivery("\n".join(delivered_parts).strip())
                     except Exception as fallback_exc:
                         self._record_delivery_event(event, message=text_fallback, model_type=normalized_model_type, model_name=model_name, status="failed", error=str(fallback_exc))
                         LOGGER.error(
@@ -1004,11 +1035,12 @@ class OneBotDeliveryMixin:
                             fallback_exc,
                         )
                         await self._mark_napcat_manual_login_required()
-                        return ""
-                    self._mark_pending_group_visual_consumed(event)
-                    return str(fallback_text).strip()
+                        return _PartialDelivery("\n".join(delivered_parts).strip())
+                    delivered_parts.append(text_fallback.content)
+                    confirmed = "\n".join(delivered_parts).strip()
+                    return _PartialDelivery(confirmed) if index < len(outgoing) - 1 else confirmed
                 await self._mark_napcat_manual_login_required()
-                return ""
+                return _PartialDelivery("\n".join(delivered_parts).strip())
 
             if message.kind == "text":
                 delivered_parts.append(message.content)
@@ -1017,12 +1049,11 @@ class OneBotDeliveryMixin:
 
             if index < len(outgoing) - 1:
                 # 下一条要等"把这一条打完"的时间，长消息等得久、短句更干脆。
-                await pause(
+                await _pause_before_delivery(
                     _typing_delay(self.config, _outgoing_delay_text([message], fallback_text)),
+                    delivery_deadline,
                     len(outgoing) - index - 1,
                 )
-        if sent_any:
-            self._mark_pending_group_visual_consumed(event)
         return "\n".join(part for part in delivered_parts if part).strip()
 
     def _record_delivery_event(
@@ -1193,7 +1224,7 @@ class OneBotDeliveryMixin:
         params: dict[str, Any],
         delivery_deadline: float | None,
         timeout_seconds: float = 12.0,
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | None:
         """在整轮发送截止时间前完成一次 OneBot 发送动作。
 
         OneBot 的 ``call_action_and_wait`` 内部会把超时下限压到 1 秒，单靠
@@ -1206,14 +1237,20 @@ class OneBotDeliveryMixin:
             )
         remaining = delivery_deadline - asyncio.get_running_loop().time()
         if remaining <= 0:
-            raise TimeoutError("回复发送已超过本轮截止时间")
-        async with asyncio.timeout_at(delivery_deadline):
-            return await self.call_action_and_wait(
-                websocket,
-                action,
-                params,
-                min(float(timeout_seconds), remaining),
-            )
+            raise _DeliveryDeadlineExceeded("回复发送已超过本轮截止时间")
+        scope = asyncio.timeout_at(delivery_deadline)
+        try:
+            async with scope:
+                return await self.call_action_and_wait(
+                    websocket,
+                    action,
+                    params,
+                    min(float(timeout_seconds), remaining),
+                )
+        except TimeoutError as exc:
+            if scope.expired():
+                raise _DeliveryDeadlineExceeded("未在本轮截止前收到 OneBot 确认") from exc
+            raise
 
     async def _send_one_reply(
         self,

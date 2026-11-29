@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from types import SimpleNamespace
 
 from atri_qq_bot.onebot.server import OneBotServer, cached_origin_name
@@ -168,10 +169,32 @@ def test_bare_mention_does_not_read_consumed_pending_image_twice() -> None:
     server._remember_pending_group_visual(_image_event(TIANXIN_ID, "天心", "first.png"))
     mention = {**_poke_event(TIANXIN_ID, "天心"), "message": [{"type": "at", "data": {"qq": "10001"}}]}
     first = server._event_with_pending_group_visual(mention)
-    assert _collect_request(first, "").image_refs[0].image_origin.origin == "pending"
+    origin = _collect_request(first, "").image_refs[0].image_origin
+    assert origin.origin == "pending"
+    assert server._event_with_pending_group_visual(mention)["message"] == first["message"]
+    server._mark_pending_group_visual_consumed(mention, [replace(origin, evidence_level="verified")])
 
     second = server._event_with_pending_group_visual(mention)
     assert server._event_with_recent_group_visuals(second) is mention
+
+
+def test_acknowledged_reply_preserves_unread_and_new_pending_images() -> None:
+    server = _server()
+    mention = {**_poke_event(TIANXIN_ID, "天心"), "message": []}
+    for filename in ("read.png", "unread.png"):
+        server._remember_pending_group_visual(_image_event(TIANXIN_ID, "天心", filename))
+    merged = server._event_with_pending_group_visual(mention)
+    read, unread = [ref.image_origin for ref in _collect_request(merged, "").image_refs]
+    server._remember_pending_group_visual(_image_event(TIANXIN_ID, "天心", "new.png"))
+
+    server._mark_pending_group_visual_consumed(
+        mention, [replace(read, evidence_level="verified", origin="quoted"), unread]
+    )
+
+    remaining = server._event_with_pending_group_visual(mention)
+    assert [ref.image_origin.message_id for ref in _collect_request(remaining, "").image_refs] == [
+        "unread.png", "new.png",
+    ]
 
 
 def test_image_from_robot_is_not_added_to_recent_or_pending() -> None:
@@ -238,12 +261,15 @@ def test_cached_visual_context_stores_and_marks_origin() -> None:
     assert "图片归属" in reused.prompt_context() and "栞栞" in reused.prompt_context()
 
 
-def test_successful_reply_consumes_pending_visual() -> None:
-    """图片本轮已经收到回复后，不能在下一条普通文本里再次被复用。"""
+def test_unrelated_reply_preserves_pending_visual() -> None:
     server = _server()
     server.insights = None
     image = _image_event(SHIORI_ID, "栞栞", "first.png")
     server._remember_pending_group_visual(image)
+    mention = {
+        **_poke_event(SHIORI_ID, "栞栞"),
+        "message": [{"type": "text", "data": {"text": "再说一句"}}],
+    }
 
     async def send_one(websocket, event, message, **kwargs):
         return "ok"
@@ -253,18 +279,13 @@ def test_successful_reply_consumes_pending_visual() -> None:
     delivered = asyncio.run(
         server.send_reply(
             object(),
-            image,
-            "收到这张图了。",
+            mention,
+            "收到。",
             first_delay=False,
         )
     )
 
-    assert delivered == "收到这张图了。"
-    assert not server._pending_group_visual_events
-
-    mention = {
-        **_poke_event(SHIORI_ID, "栞栞"),
-        "message": [{"type": "text", "data": {"text": "再说一句"}}],
-    }
+    assert delivered == "收到。"
     merged = server._event_with_pending_group_visual(mention)
-    assert not _collect_request(merged, "").image_refs
+    [ref] = _collect_request(merged, "").image_refs
+    assert ref.image_origin.message_id == "first.png"

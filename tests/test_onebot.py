@@ -660,7 +660,7 @@ def test_server_retains_non_replied_group_visual_until_next_reply() -> None:
     merged = server._event_with_pending_group_visual(next_event)
 
     assert _event_has_visual_material(merged)
-    assert not server._pending_group_visual_events
+    assert server._pending_group_visual_events
 
 
 def test_extract_plain_text_from_segments() -> None:

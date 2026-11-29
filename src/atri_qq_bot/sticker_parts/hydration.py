@@ -25,6 +25,8 @@ from .core import _write_capture_metadata
 
 
 CAPTURE_ID_PATTERN = re.compile(r"[a-f0-9]{12}")
+HYDRATION_TIMEOUT_SECONDS = 25.0
+_PREVIEW_RESERVE_SECONDS = 5.0
 _QQ_MEDIA_HOST_SUFFIXES = (".qpic.cn", ".gtimg.cn")
 _QQ_MEDIA_HOSTS = frozenset({"gxh.vip.qq.com", "multimedia.nt.qq.com", "multimedia.nt.qq.com.cn"})
 _IMAGE_FORMATS = {
@@ -503,7 +505,8 @@ async def _download_image(value: str, max_bytes: int) -> tuple[bytes, str, str] 
 
 
 async def _read_image(data: dict[str, Any], max_bytes: int) -> tuple[bytes, str, str] | None:
-    for key in ("url", "file_url", "origin_url", "file", "preview"):
+    """Read direct image candidates, leaving explicit previews for fallback."""
+    for key in ("url", "file_url", "origin_url", "file"):
         value = data.get(key)
         if isinstance(value, str) and value:
             image = await _download_image(value, max_bytes)
@@ -515,29 +518,51 @@ async def _read_image(data: dict[str, Any], max_bytes: int) -> tuple[bytes, str,
 async def fetch_captured_image(
     record: HydrationRecord, caller: ActionCaller, max_bytes: int,
 ) -> tuple[tuple[bytes, str, str] | None, str]:
+    original_deadline = (
+        asyncio.get_running_loop().time() + HYDRATION_TIMEOUT_SECONDS - _PREVIEW_RESERVE_SECONDS
+    )
     message = await _action_data(caller, "get_msg", {"message_id": int(record.message_id)}, 3)
     if message is None:
         return None, "message_unavailable"
     data = _scoped_image(message, record)
     if data is None:
         return None, "source_mismatch"
-    image = await _read_image(data, max_bytes)
-    if image is not None:
-        return image, ""
-
+    preview = data.get("preview")
+    previews = [preview] if isinstance(preview, str) and preview else []
     file_key = data.get("file_id") or data.get("file")
-    if not isinstance(file_key, str) or not re.fullmatch(r"[A-Za-z0-9_.=-]{1,256}", file_key):
-        return None, "image_unavailable"
-
     group_params = {"group_id": int(record.group_id)} if record.group_id else {}
-    for action, params in (
-        ("get_image", {"file": file_key}),
-        ("get_file", {"file": file_key, **group_params}),
-        ("get_file", {"file_id": file_key, **group_params}),
-    ):
-        result = await _action_data(caller, action, params, 5)
-        if result is not None:
-            image = await _read_image(result, max_bytes)
+    try:
+        # Keep the full worker budget when there is no preview to fall back to.
+        async with asyncio.timeout_at(original_deadline if previews else None) as original_phase:
+            image = await _read_image(data, max_bytes)
             if image is not None:
                 return image, ""
+            if isinstance(file_key, str) and re.fullmatch(r"[A-Za-z0-9_.=-]{1,256}", file_key):
+                for action, params in (
+                    ("get_image", {"file": file_key}),
+                    ("get_file", {"file": file_key, **group_params}),
+                    ("get_file", {"file_id": file_key, **group_params}),
+                ):
+                    result = await _action_data(caller, action, params, 5)
+                    if result is None:
+                        continue
+                    preview = result.get("preview")
+                    if isinstance(preview, str) and preview:
+                        if not previews:
+                            original_phase.reschedule(original_deadline)
+                        previews.append(preview)
+                    image = await _read_image(result, max_bytes)
+                    if image is not None:
+                        return image, ""
+    except TimeoutError:
+        original_timed_out = True
+    else:
+        original_timed_out = False
+
+    for preview in dict.fromkeys(previews):
+        image = await _download_image(preview, max_bytes)
+        if image is not None:
+            return image, ""
+    if original_timed_out:
+        return None, "download_timeout"
     return None, "image_unavailable"
