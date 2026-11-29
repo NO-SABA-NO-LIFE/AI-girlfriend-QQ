@@ -1298,6 +1298,49 @@ class HelldiversService:
             query, results, search_url=client.search_url(query)
         )
 
+    async def _wiki_alias_candidates(self, query: str) -> list[str]:
+        """Resolve a nickname to its official catalog name.
+
+        The catalog is loaded once on the first wiki query, with a short 3s cap
+        so a missing snapshot never turns a wiki request into a long download.
+        Known local nicknames may also trigger the separate enemy snapshot.
+        """
+        client = getattr(self, "arsenal_client", None)
+        if client is None:
+            return []
+        try:
+            checker = getattr(client, "has_local_alias", None)
+            is_local = bool(checker(query)) if callable(checker) else False
+            if not bool(getattr(client, "available", False)):
+                loader = getattr(client, "ensure_loaded", None)
+                if not callable(loader):
+                    return []
+                await asyncio.wait_for(loader(), timeout=3.0)
+            resolver = getattr(client, "resolve_alias", None)
+            if not callable(resolver):
+                return []
+            item = resolver(query)
+            if item is None and is_local:
+                # 敌人别名单独维护在 enemies 快照里；仅对本地的已知俗称补一次加载。
+                enemies_loader = getattr(client, "ensure_enemies", None)
+                if callable(enemies_loader):
+                    await asyncio.wait_for(enemies_loader(), timeout=3.0)
+                    item = resolver(query)
+        except Exception as exc:  # noqa: BLE001 - alias resolution must not block wiki
+            logger.debug(f"[HD2] wiki alias resolve skipped: {exc}")
+            return []
+        if not isinstance(item, dict):
+            return []
+        name = str(item.get("nameZh") or item.get("nameEn") or "").strip()
+        if not name or name.casefold() == query.casefold():
+            return []
+        return [name]
+
+    def _wiki_client_for_query(self, query: str) -> WikiClient | None:
+        if contains_cjk(query):
+            return self.wiki_zh_client
+        return self.wiki_client
+
     async def build_wiki_page_html(self, query: str) -> str | None:
         """解析词条并组装成本地截图用 HTML；失败返回 None 交给文本回退。"""
         if not self.enable_wiki:
@@ -1305,31 +1348,29 @@ class HelldiversService:
         query = (query or "").strip()
         if not query:
             return None
-        client: WikiClient | None
-        if contains_cjk(query) and self.wiki_zh_client is not None:
-            client = self.wiki_zh_client
-        elif not contains_cjk(query) and self.wiki_client is not None:
-            client = self.wiki_client
-        else:
-            return None
-        if client is None:
-            return None
-        try:
-            page = await client.find_page(query)
-            if not page:
-                return None
-            markup = await client.get_page_markup(str(page.get("title") or query))
-            if not markup:
-                return None
-            return compose_wiki_html(
-                str(markup.get("headhtml") or ""),
-                str(markup.get("text") or ""),
-                title=str(page.get("title") or query),
-                base_url=client.base_url,
-            )
-        except (OSError, ValueError, TypeError, AttributeError) as exc:
-            logger.warning(f"[HD2] wiki page html error: {exc}")
-            return None
+        candidates = [*await self._wiki_alias_candidates(query), query]
+        for candidate in dict.fromkeys(candidates):
+            client = self._wiki_client_for_query(candidate)
+            if client is None:
+                continue
+            try:
+                page = await client.find_page(candidate)
+                if not page:
+                    continue
+                markup = await client.get_page_markup(
+                    str(page.get("title") or candidate)
+                )
+                if not markup:
+                    continue
+                return compose_wiki_html(
+                    str(markup.get("headhtml") or ""),
+                    str(markup.get("text") or ""),
+                    title=str(page.get("title") or candidate),
+                    base_url=client.base_url,
+                )
+            except (OSError, ValueError, TypeError, AttributeError) as exc:
+                logger.warning(f"[HD2] wiki page html error ({candidate}): {exc}")
+        return None
 
     async def get_wiki_message(self, query: str, *, full: bool = False) -> str:
         if not self.enable_wiki:
@@ -1340,6 +1381,24 @@ class HelldiversService:
         query = (query or "").strip()
         if not query:
             return WIKI_USAGE
+
+        # 本地俗称/简称先解析成官方中文名，避免“RL77”这类词直接查不到页面。
+        for candidate in await self._wiki_alias_candidates(query):
+            client = self._wiki_client_for_query(candidate)
+            if client is None:
+                continue
+            try:
+                status, text = await self._wiki_lookup(
+                    client,
+                    candidate,
+                    full=full,
+                    translate=self.translate_wiki and not contains_cjk(candidate),
+                    note=f"（已按俗称解析为：{candidate}）",
+                )
+                if status == "hit":
+                    return text
+            except (TypeError, ValueError, OSError, AttributeError) as exc:
+                logger.warning(f"[HD2] wiki alias lookup error ({candidate}): {exc}")
 
         # 中文查询优先走中文 wiki：标题与正文均为中文，无需词表翻译或二次机翻。
         # 仅当中文站完全无结果（或检索异常）时才回退英文站。

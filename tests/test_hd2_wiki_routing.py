@@ -65,6 +65,21 @@ class FakeWiki:
         return self._best
 
 
+class FakeArsenal:
+    """ArsenalClient 替身：只返回一个已解析的官方中文名。"""
+
+    available = True
+
+    def __init__(self, canonical: str = "RL-77 空爆火箭弹发射器") -> None:
+        self.canonical = canonical
+
+    def has_local_alias(self, query: str) -> bool:
+        return True
+
+    def resolve_alias(self, query: str) -> dict[str, Any] | None:
+        return {"nameZh": self.canonical, "nameEn": "RL-77 Airburst Rocket Launcher"}
+
+
 def _page(title: str, extract: str, url: str | None = None) -> dict[str, Any]:
     return {"title": title, "extract": extract, "url": url, "pageid": 1}
 
@@ -73,6 +88,7 @@ def _make_service(
     *,
     wiki_client: Any,
     wiki_zh_client: Any,
+    arsenal_client: Any = None,
 ) -> HelldiversService:
     # translate_wiki=False：英文流程也不触发真实机翻，聚焦路由而非翻译。
     svc = object.__new__(HelldiversService)
@@ -80,11 +96,58 @@ def _make_service(
     svc.translate_wiki = False
     svc.wiki_client = wiki_client
     svc.wiki_zh_client = wiki_zh_client
+    svc.arsenal_client = arsenal_client
     return svc
 
 
 def _run(coro: Any) -> str:
     return asyncio.run(coro)
+
+
+# ---------------------------------------------------------------------------
+# 本地俗称解析
+# ---------------------------------------------------------------------------
+
+
+def test_alias_resolves_to_official_title_before_zh_lookup() -> None:
+    zh = FakeWiki(
+        base="https://helldivers.wiki.gg/zh",
+        direct=_page("RL-77 空爆火箭弹发射器", "空爆火箭弹发射器正文。"),
+    )
+    en = FakeWiki()
+    svc = _make_service(
+        wiki_client=en,
+        wiki_zh_client=zh,
+        arsenal_client=FakeArsenal("RL-77 空爆火箭弹发射器"),
+    )
+
+    msg = _run(svc.get_wiki_message("RL77"))
+
+    assert "空爆火箭弹发射器正文" in msg
+    assert "已按俗称解析为" in msg
+    # 只查官方标题，不再拿 RL77 去撞搜索
+    assert zh.page_calls == ["RL-77 空爆火箭弹发射器"]
+    assert zh.search_calls == []
+    assert en.page_calls == []
+
+
+def test_alias_falls_back_to_raw_query_when_official_title_misses() -> None:
+    # 官方标题查不到时，保留用户原词继续查，避免俗称支持反而降低命中率。
+    zh = FakeWiki(
+        base="https://helldivers.wiki.gg/zh",
+        direct=_page("空爆", "原名命中的正文。"),
+    )
+    en = FakeWiki()
+    svc = _make_service(
+        wiki_client=en,
+        wiki_zh_client=zh,
+        arsenal_client=FakeArsenal("RL-77 空爆火箭弹发射器"),
+    )
+
+    msg = _run(svc.get_wiki_message("空爆"))
+
+    assert "原名命中的正文" in msg
+    assert zh.page_calls == ["RL-77 空爆火箭弹发射器", "空爆"]
 
 
 # ---------------------------------------------------------------------------

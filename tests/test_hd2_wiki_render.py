@@ -73,18 +73,67 @@ class _FakeWikiPage:
         }
 
 
+class _AliasWikiPage:
+    base_url = "https://helldivers.wiki.gg/zh"
+
+    def __init__(self) -> None:
+        self.find_calls: list[str] = []
+
+    async def find_page(self, query: str) -> dict[str, str]:
+        self.find_calls.append(query)
+        return {
+            "title": "RL-77 空爆火箭弹发射器",
+            "extract": "正文",
+            "url": "https://example/RL-77",
+        }
+
+    async def get_page_markup(self, title: str) -> dict[str, str]:
+        return {
+            "title": title,
+            "text": '<div class="mw-parser-output"><p>空爆火箭弹发射器正文</p></div>',
+            "headhtml": "<html><head></head></html>",
+            "url": "https://example/RL-77",
+        }
+
+
+class _AliasArsenal:
+    available = True
+
+    def resolve_alias(self, query: str) -> dict[str, str]:
+        return {
+            "nameZh": "RL-77 空爆火箭弹发射器",
+            "nameEn": "RL-77 Airburst Rocket Launcher",
+        }
+
+
 def test_build_wiki_page_html_uses_chinese_client_for_cjk() -> None:
     zh = _FakeWikiPage()
     svc = object.__new__(HelldiversService)
     svc.enable_wiki = True
     svc.wiki_client = None
     svc.wiki_zh_client = zh
+    svc.arsenal_client = None
 
     html = asyncio.run(svc.build_wiki_page_html("武斗虫"))
 
     assert html is not None
     assert "武斗虫正文" in html
     assert zh.page_calls == ["武斗虫"]
+
+
+def test_build_wiki_page_html_resolves_local_alias_first() -> None:
+    zh = _AliasWikiPage()
+    svc = object.__new__(HelldiversService)
+    svc.enable_wiki = True
+    svc.wiki_client = None
+    svc.wiki_zh_client = zh
+    svc.arsenal_client = _AliasArsenal()
+
+    html = asyncio.run(svc.build_wiki_page_html("RL77"))
+
+    assert html is not None
+    assert "空爆火箭弹发射器正文" in html
+    assert zh.find_calls == ["RL-77 空爆火箭弹发射器"]
 
 
 def test_cmd_wiki_returns_image_when_screenshot_succeeds(tmp_path: Path) -> None:
