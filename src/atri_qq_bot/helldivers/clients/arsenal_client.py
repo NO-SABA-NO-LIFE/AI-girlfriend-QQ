@@ -511,6 +511,18 @@ def normalize_query(text: str) -> str:
     text = re.sub(r"[\s\u3000\u201c\u201d\u2018\u2019\u00ab\u00bb\"'`~!@#$%^&*()+=\[\]{}|\\/:;<>,.\-_]", "", text)
     return text.casefold()
 
+
+@lru_cache(maxsize=1)
+def _local_alias_keys() -> frozenset[str]:
+    """Return normalized local nicknames for cheap membership checks."""
+    return frozenset(
+        normalized
+        for names in load_local_aliases().values()
+        for name in names
+        if (normalized := normalize_query(name))
+    )
+
+
 PRODUCT_KIND_ZH: Final[dict[str, str]] = {
     "primary-weapon": "主武器",
     "field-weapon": "野外武器",
@@ -1596,6 +1608,29 @@ class ArsenalClient:
             if alias_id in self._aliases:
                 return self._aliases[alias_id]
         return []
+
+    def has_local_alias(self, query: str) -> bool:
+        """Whether the query is one of the reviewed local nicknames."""
+        normalized = normalize_query(query)
+        return bool(normalized) and normalized in _local_alias_keys()
+
+    def resolve_alias(self, query: str) -> dict[str, Any] | None:
+        """Resolve an exact name/nickname to one catalog entry.
+
+        Only unambiguous exact matches are returned.  Broad partial matches are
+        deliberately rejected so a wiki lookup never jumps to an unrelated item.
+        """
+        query = str(query or "").strip()
+        if not query:
+            return None
+        folded = query.casefold()
+        normalized = normalize_query(folded)
+        bucket = self._index.get(folded) or self._index.get(normalized)
+        if not bucket:
+            return None
+        bucket = self._preferred_kind_items(bucket, normalized)
+        bucket = self._preferred_first(bucket, normalized)
+        return bucket[0] if len(bucket) == 1 else None
 
     def _preferred_kind_items(
         self, items: list[dict[str, Any]], query: str
