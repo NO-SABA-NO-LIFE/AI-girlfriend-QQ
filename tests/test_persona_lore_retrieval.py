@@ -30,6 +30,17 @@ def test_persona_prompt_preserves_canon_uncertainty_and_character_engine() -> No
     assert "身高约 144cm" not in prompt
 
 
+def test_persona_prompt_keeps_normal_food_and_low_voltage_boundary() -> None:
+    clear_prompt_cache()
+    prompt = load_prompt("atri_persona")
+    lore = load_prompt("lore")
+
+    assert "她会正常吃饭、尝味道" in prompt
+    assert "不要主动索要机油" in prompt
+    assert "低电压" in prompt
+    assert "不要把饮食、补充体力或犯困写成加机油" in lore
+
+
 def test_lore_retrieval_recognises_atri_appearance_question(tmp_path) -> None:
     planner = ContextRetrievalPlanner(
         RetrievalSettings(enabled=True, database_path=tmp_path / "semantic.sqlite3")
