@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-29.10",
+  "version": "2026-11-29.11",
   "source": "Atri local curated Chinese community nicknames; official Simplified names for new items cross-checked against helldivers.wiki.gg zh wiki (1.007.203)",
   "entries": [
     {
@@ -1012,6 +1012,54 @@
         "抹茶发射器"
       ],
       "nameZh": "TX-41灭菌器"
+    },
+    {
+      "equipmentId": "arc-12-blitzer",
+      "aliases": [
+        "电喷"
+      ]
+    },
+    {
+      "equipmentId": "r-63-diligence",
+      "aliases": [
+        "小勤勉"
+      ]
+    },
+    {
+      "equipmentId": "r-63cs-diligence-counter-sniper",
+      "aliases": [
+        "大勤勉"
+      ]
+    },
+    {
+      "equipmentId": "sg-22-bushwhacker",
+      "aliases": [
+        "副手喷",
+        "三连喷",
+        "三管喷",
+        "三眼喷"
+      ]
+    },
+    {
+      "equipmentId": "sg-225ie-breaker-incendiary",
+      "aliases": [
+        "火喷"
+      ],
+      "removedAliases": [
+        "火连喷"
+      ]
+    },
+    {
+      "equipmentId": "sg-225sp-breaker-spray-pray",
+      "aliases": [
+        "鸟喷"
+      ]
+    },
+    {
+      "equipmentId": "sg-8p-punisher-plasma",
+      "aliases": [
+        "离子喷"
+      ]
     },
     {
       "equipmentId": "enemy:bile titan",

@@ -5,6 +5,7 @@ from atri_qq_bot.helldivers.clients.arsenal_client import (
     _merge_alias_maps,
     load_local_alias_preferred_kinds,
     load_local_alias_preferences,
+    load_local_alias_removals,
     load_local_aliases,
     load_local_descriptions,
 )
@@ -134,6 +135,54 @@ def test_wiki_strategem_gaps_are_covered() -> None:
     assert "磁小轨" in aliases["rs-422-railgun"]
     assert "彩纸秀" in aliases["orbital-confetti"]
     assert "定向护盾" in aliases["sh-51-directional-shield"]
+
+
+def test_reviewed_fire_rate_and_diligence_aliases() -> None:
+    aliases = load_local_aliases()
+
+    assert "电喷" in aliases["arc-12-blitzer"]
+    assert "小勤勉" in aliases["r-63-diligence"]
+    assert "大勤勉" in aliases["r-63cs-diligence-counter-sniper"]
+    assert "副手喷" in aliases["sg-22-bushwhacker"]
+    assert "三眼喷" in aliases["sg-22-bushwhacker"]
+    assert "火喷" in aliases["sg-225ie-breaker-incendiary"]
+    assert "火连喷" not in aliases["sg-225ie-breaker-incendiary"]
+    assert "鸟喷" in aliases["sg-225sp-breaker-spray-pray"]
+    assert "离子喷" in aliases["sg-8p-punisher-plasma"]
+
+
+def test_local_alias_removals_clear_upstream_only() -> None:
+    removals = load_local_alias_removals()
+
+    assert removals["sg-225ie-breaker-incendiary"] == ["火连喷"]
+
+    client = object.__new__(ArsenalClient)
+    client._dionatha_items = []
+    client._enemies = []
+    catalog = {
+        "meta": {"dataVersion": "test"},
+        "items": [
+            {
+                "id": "sg-225ie-breaker-incendiary",
+                "nameZh": "高燃“破裂者”",
+                "nameEn": "SG-225IE Breaker Incendiary",
+                "productKind": "primary-weapon",
+            }
+        ],
+    }
+    upstream = {
+        "entries": [
+            {
+                "equipmentId": "sg-225ie-breaker-incendiary",
+                "aliases": ["火喷", "火连喷"],
+            }
+        ]
+    }
+
+    candidate = client._primary_candidate(catalog, upstream)
+
+    assert candidate._aliases["sg-225ie-breaker-incendiary"] == ["火喷"]
+    assert candidate.search("火连喷") == []
 
 
 def test_turret_and_vehicle_player_slang_is_indexed() -> None:

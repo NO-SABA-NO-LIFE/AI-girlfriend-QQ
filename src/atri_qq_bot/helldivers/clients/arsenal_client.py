@@ -375,6 +375,31 @@ def load_local_aliases() -> dict[str, list[str]]:
 
 
 @lru_cache(maxsize=1)
+def load_local_alias_removals() -> dict[str, list[str]]:
+    """Load explicit removals for aliases inherited from the upstream file."""
+    try:
+        payload = json.loads(LOCAL_ALIASES_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("读取本地装备俗称排除项失败: %s", exc)
+        return {}
+    if not isinstance(payload, dict) or not isinstance(payload.get("entries"), list):
+        return {}
+    removals: dict[str, list[str]] = {}
+    for row in payload["entries"]:
+        if not isinstance(row, dict):
+            continue
+        item_id = str(row.get("equipmentId") or "").strip()
+        names = row.get("removedAliases")
+        if not item_id or not isinstance(names, list):
+            continue
+        bucket = removals.setdefault(item_id, [])
+        for name in names:
+            if isinstance(name, str) and name.strip() and name.strip() not in bucket:
+                bucket.append(name.strip())
+    return removals
+
+
+@lru_cache(maxsize=1)
 def load_local_alias_preferences() -> dict[str, str]:
     """Load reviewed tie-breakers for nicknames shared by several entries.
 
@@ -799,6 +824,17 @@ class ArsenalClient:
             for row in aliases["entries"]
         }
         candidate._aliases = _merge_alias_maps(upstream_aliases, load_local_aliases())
+        for item_id, names in load_local_alias_removals().items():
+            removed = {name.casefold() for name in names}
+            for alias_id in dict.fromkeys(
+                (item_id, item_id.removeprefix("dionatha:"), f"dionatha:{item_id}")
+            ):
+                bucket = candidate._aliases.get(alias_id)
+                if not bucket:
+                    continue
+                candidate._aliases[alias_id] = [
+                    name for name in bucket if name.casefold() not in removed
+                ]
         candidate._preferred = load_local_alias_preferences()
         candidate._preferred_kinds = load_local_alias_preferred_kinds()
         candidate._local_names = load_local_names()
