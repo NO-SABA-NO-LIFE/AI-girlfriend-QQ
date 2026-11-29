@@ -49,6 +49,7 @@ from .core.formatters import (
     format_wiki_search_results,
     format_wiki_summary,
 )
+from .core.wiki_render import compose_wiki_html
 from .renderers.global_event_renderer import GlobalEventRenderer
 from .core.glossary import canonical_planet_name, contains_cjk, normalize_planet_name, preapply_glossary, translate_query
 from .core.i18n import known_planet_names, lookup_planet_name
@@ -1296,6 +1297,39 @@ class HelldiversService:
         return "list", format_wiki_search_results(
             query, results, search_url=client.search_url(query)
         )
+
+    async def build_wiki_page_html(self, query: str) -> str | None:
+        """解析词条并组装成本地截图用 HTML；失败返回 None 交给文本回退。"""
+        if not self.enable_wiki:
+            return None
+        query = (query or "").strip()
+        if not query:
+            return None
+        client: WikiClient | None
+        if contains_cjk(query) and self.wiki_zh_client is not None:
+            client = self.wiki_zh_client
+        elif not contains_cjk(query) and self.wiki_client is not None:
+            client = self.wiki_client
+        else:
+            return None
+        if client is None:
+            return None
+        try:
+            page = await client.find_page(query)
+            if not page:
+                return None
+            markup = await client.get_page_markup(str(page.get("title") or query))
+            if not markup:
+                return None
+            return compose_wiki_html(
+                str(markup.get("headhtml") or ""),
+                str(markup.get("text") or ""),
+                title=str(page.get("title") or query),
+                base_url=client.base_url,
+            )
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            logger.warning(f"[HD2] wiki page html error: {exc}")
+            return None
 
     async def get_wiki_message(self, query: str, *, full: bool = False) -> str:
         if not self.enable_wiki:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import io
+import math
 import re
 import time
 import uuid
@@ -20,6 +21,7 @@ from PIL import Image, UnidentifiedImageError
 from .._logging import logger
 
 from ..core.diagnostics import HEALTH
+from ..core.wiki_render import plan_wiki_columns, stitch_wiki_columns
 
 COMPANION_ORIGIN = "https://helldiverscompanion.com/"
 COMPANION_HOST = "helldiverscompanion.com"
@@ -749,6 +751,86 @@ class CompanionPlaywrightClient:
         result = await self._capture(target, force=force, snapshot=False)
         assert isinstance(result, Path)
         return result
+
+    async def capture_wiki_html(
+        self,
+        html: str,
+        output: Path,
+        *,
+        width: int = 2000,
+        max_columns: int = 3,
+    ) -> Path:
+        """把本地 wiki HTML 渲染成「多列横向拼接」长图。
+
+        页面按高度切成 1～3 段，每段截一个视口后横向拼接；这样比单张
+        超长截图更适合 QQ 显示。CSS/图片加载失败时抛错，由调用方回退
+        到纯文本摘要。
+        """
+        await self.start()
+        output = Path(output)
+        if self._cache_is_fresh(output):
+            return output
+        browser = self._browser
+        if browser is None or not browser.is_connected():
+            raise CompanionScreenshotError("本地 Chromium 尚未启动")
+        async with self._semaphore:
+            context = await browser.new_context(
+                viewport={"width": int(width), "height": 1000},
+                device_scale_factor=1.5,
+                locale="zh-CN",
+                ignore_https_errors=True,
+            )
+            page = await context.new_page()
+            failed: list[str] = []
+            page.on("requestfailed", lambda request: failed.append(request.url))
+            parts: list[Path] = []
+            try:
+                await page.set_content(
+                    html,
+                    wait_until="load",
+                    timeout=min(30_000, self.timeout * 1000),
+                )
+                await page.wait_for_timeout(min(self.wait_ms, 4_000))
+                total = int(
+                    await page.evaluate(
+                        "Math.max(document.body.scrollHeight,"
+                        " document.documentElement.scrollHeight, 1000)"
+                    )
+                )
+                columns = plan_wiki_columns(int(width), total, max_columns=max_columns)
+                slice_height = max(600, math.ceil(total / columns))
+                await page.set_viewport_size(
+                    {"width": int(width), "height": slice_height}
+                )
+                for index in range(columns):
+                    await page.evaluate(
+                        f"window.scrollTo(0, {index * slice_height})"
+                    )
+                    await page.wait_for_timeout(250)
+                    part = output.with_name(f".{output.name}.{index}.png")
+                    await page.screenshot(path=str(part))
+                    parts.append(part)
+                failed_css = [url for url in failed if ".css" in url.casefold()]
+                if failed_css:
+                    raise CompanionScreenshotError(
+                        f"wiki 样式加载失败: {failed_css[0][:120]}"
+                    )
+                stitched = await asyncio.to_thread(
+                    stitch_wiki_columns,
+                    parts,
+                    output,
+                    max_pixels=self.max_pixels,
+                    max_bytes=self.max_bytes,
+                )
+                self._validate_image(stitched)
+                return stitched
+            finally:
+                await context.close()
+                for part in parts:
+                    try:
+                        part.unlink(missing_ok=True)
+                    except OSError:
+                        pass
 
     async def capture_snapshot(
         self, target: CompanionTarget, *, force: bool = False
