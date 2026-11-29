@@ -757,7 +757,7 @@ class CompanionPlaywrightClient:
         html: str,
         output: Path,
         *,
-        width: int = 2000,
+        width: int = 2400,
         max_columns: int = 3,
     ) -> Path:
         """把本地 wiki HTML 渲染成「多列横向拼接」长图。
@@ -787,10 +787,29 @@ class CompanionPlaywrightClient:
             try:
                 await page.set_content(
                     html,
-                    wait_until="load",
+                    wait_until="domcontentloaded",
                     timeout=min(30_000, self.timeout * 1000),
                 )
                 await page.wait_for_timeout(min(self.wait_ms, 4_000))
+                # MediaWiki 图片多为 loading=lazy；不先滚一遍并改成 eager，
+                # 切列后会留下大量空白占位图。
+                await page.evaluate(
+                    """() => {
+                        for (const img of document.images) img.loading = "eager";
+                        window.scrollTo(0, document.documentElement.scrollHeight);
+                    }"""
+                )
+                await page.wait_for_timeout(1_000)
+                try:
+                    await page.wait_for_function(
+                        """() => Array.from(document.images)
+                            .every((img) => img.complete)""",
+                        timeout=12_000,
+                    )
+                except Exception:  # noqa: BLE001 - 图片加载尽力而为
+                    pass
+                await page.evaluate("window.scrollTo(0, 0)")
+                await page.wait_for_timeout(250)
                 total = int(
                     await page.evaluate(
                         "Math.max(document.body.scrollHeight,"
@@ -815,14 +834,29 @@ class CompanionPlaywrightClient:
                     raise CompanionScreenshotError(
                         f"wiki 样式加载失败: {failed_css[0][:120]}"
                     )
+                wiki_max_pixels = max(30_000_000, self.max_pixels)
                 stitched = await asyncio.to_thread(
                     stitch_wiki_columns,
                     parts,
                     output,
-                    max_pixels=self.max_pixels,
+                    max_pixels=wiki_max_pixels,
                     max_bytes=self.max_bytes,
                 )
-                self._validate_image(stitched)
+                # 普通 Companion 截图只接受 20MP PNG；wiki 长图允许更宽，
+                # 且超字节上限时会转成 JPEG，所以这里单独校验。
+                if stitched.stat().st_size > self.max_bytes:
+                    raise CompanionScreenshotError("wiki 截图超过允许的文件大小")
+                try:
+                    with Image.open(stitched) as image:
+                        if image.width * image.height > wiki_max_pixels:
+                            raise CompanionScreenshotError(
+                                "wiki 截图像素数量超过安全限制"
+                            )
+                        image.verify()
+                except (OSError, UnidentifiedImageError) as exc:
+                    raise CompanionScreenshotError(
+                        "wiki 截图无法解码"
+                    ) from exc
                 return stitched
             finally:
                 await context.close()
