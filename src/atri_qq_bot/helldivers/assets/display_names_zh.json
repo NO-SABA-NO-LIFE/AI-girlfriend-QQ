@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "data_version": "hd2-chat-pilot-1",
+  "entries": [
+    {
+      "game_id": "hd2",
+      "entity_id": "arc-12-blitzer",
+      "display_name": "ARC-12 Blitzer",
+      "language": "en",
+      "source": "https://blog.playstation.com/2024/03/07/helldivers-2-new-warbond-launches-march-14-first-look-at-new-weapons-armor-and-more/"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "rl-77-airburst-rocket-launcher",
+      "display_name": "RL-77 空爆火箭弹发射器",
+      "language": "zh-Hans",
+      "source": "https://helldivers.wiki.gg/zh/wiki/RL-77_%E7%A9%BA%E7%88%86%E7%81%AB%E7%AE%AD%E5%BC%B9%E5%8F%91%E5%B0%84%E5%99%A8"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "sg-225ie-breaker-incendiary",
+      "display_name": "SG-225IE 高燃“破裂者”",
+      "language": "zh-Hans",
+      "source": "https://helldivers.wiki.gg/zh/wiki/SG-225IE_Breaker_Incendiary"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "sg-225sp-breaker-spray-pray",
+      "display_name": "SG-225SP 千发百中“破裂者”",
+      "language": "zh-Hans",
+      "source": "https://helldivers.wiki.gg/zh/wiki/SG-225SP_Breaker_Spray%26Pray?variant=zh-cn"
+    }
+  ]
+}
