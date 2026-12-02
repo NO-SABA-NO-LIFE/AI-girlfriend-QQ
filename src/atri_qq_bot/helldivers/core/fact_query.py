@@ -52,6 +52,15 @@ class FactRequest:
 
 
 @dataclass(frozen=True, slots=True)
+class FactSourceSnapshot:
+    """Provenance of a catalog snapshot used for the result."""
+
+    source: str
+    catalog_version: str | None = None
+    cache_saved_at: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class FactResult:
     status: FactStatus
     text: str = ""
@@ -59,10 +68,11 @@ class FactResult:
     game_version: str | None = None
     data_at: float | None = None
     fetched_at: float | None = None
+    source_snapshots: tuple[FactSourceSnapshot, ...] = ()
 
 
 class FactService(Protocol):
-    async def get_arsenal_fact_text(self, query: str, *, exact_id: bool = False) -> str: ...
+    async def get_arsenal_fact(self, entity_id: str) -> FactResult: ...
 
     async def get_cached_warfront_fact(self, faction: str) -> FactResult: ...
 
@@ -110,9 +120,7 @@ async def verify_text_fact(
         async with asyncio.timeout_at(deadline):
             if request.kind is FactKind.ARSENAL:
                 # Same text backend used by the existing hd2data internal=true path.
-                text = await service.get_arsenal_fact_text(target, exact_id=True)
-                if text and not text.startswith(("❌", "⏳")):
-                    return FactResult(FactStatus.OK, text, source="军需簿")
+                return await service.get_arsenal_fact(target)
             elif request.kind is FactKind.WARFRONT:
                 return await service.get_cached_warfront_fact(target)
     except TimeoutError:
