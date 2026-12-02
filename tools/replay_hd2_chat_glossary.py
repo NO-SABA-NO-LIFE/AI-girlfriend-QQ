@@ -53,7 +53,7 @@ def replay(path: Path) -> dict[str, Any]:
         outcomes[result.reason] += 1
         if expected:
             positive += 1
-            exact = bool(result.prompt_hint) and expected == {item.entity_id for item in result.confirmed}
+            exact = bool(result.prompt_hint) and expected == {item.entity_id for item in result.injected}
             linked += exact
             if not exact:
                 errors.append(number)

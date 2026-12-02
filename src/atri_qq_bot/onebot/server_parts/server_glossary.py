@@ -93,6 +93,14 @@ def verified_glossary_quote(
     return glossary_text(message)
 
 
+def reset_glossary_topics(server: Any) -> None:
+    """Detach previous topic state when runtime configuration is replaced."""
+    if getattr(server, "_hd2_chat_glossary_topic_config", None) is not None:
+        server._hd2_chat_glossary_topic_config = None
+        server._hd2_chat_glossary_topic_mode = None
+        server._hd2_chat_glossary_topics = None
+
+
 def _topic_cache(server: Any, mode: str) -> GlossaryTopics | None:
     config = server.config
     if (
@@ -144,20 +152,23 @@ def glossary_prompt(server: Any, mode: str, event: dict[str, Any], text: str, qu
                     and is_topic_only_followup(text)
                     and (candidate := snapshot.topic_candidate(entity_ids[0])) is not None
                 ):
+                    hint = format_glossary_hint((candidate,))
                     result = replace(
                         result,
                         state=GlossaryState.CONFIRMED,
                         confirmed=(candidate,),
-                        prompt_hint=format_glossary_hint((candidate,)),
+                        injected=(candidate,) if hint else (),
+                        prompt_hint=hint,
                         reason="topic_memory",
                     )
         if mode == "shadow":
             LOGGER.info(
                 "hd2_glossary_shadow version=%s candidates=%s confirmed=%s "
-                "reason=%s without_memory=%s elapsed_ms=%.3f",
+                "rendered=%s reason=%s without_memory=%s elapsed_ms=%.3f",
                 snapshot.data_version,
                 tuple(item.entity_id for item in result.candidates),
                 tuple(item.entity_id for item in result.confirmed),
+                tuple(item.entity_id for item in result.injected),
                 result.reason,
                 base_reason,
                 (time.perf_counter() - started) * 1000,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import time
 from types import SimpleNamespace
@@ -97,6 +98,7 @@ def test_webui_reload_keeps_old_shadow_writes_detached(tmp_path, monkeypatch):
     from dataclasses import replace
 
     from atri_qq_bot.config import load_config
+    from atri_qq_bot.onebot.server import OneBotServer
     from atri_webui import server as webui
 
     config_file = tmp_path / ".env"
@@ -106,11 +108,16 @@ def test_webui_reload_keeps_old_shadow_writes_detached(tmp_path, monkeypatch):
         "MEMORY_PATH": str(tmp_path / "memory.json"),
         "HD2_CHAT_GLOSSARY_MODE": "shadow",
         "HD2_CHAT_TOPIC_MEMORY": "on",
+        "HD2_CHAT_GLOSSARY_GROUP_IDS": "3",
     })
     enabled = replace(config, hd2_chat_glossary_mode="on")
-    monkeypatch.setattr(webui, "load_config", lambda: enabled)
+    next_config = [enabled]
+    monkeypatch.setattr(webui, "load_config", lambda: next_config[0])
     monkeypatch.setattr(webui, "memory_admin_for_config", lambda _cfg: None)
-    server = SimpleNamespace(config=config, reply_engine=SimpleNamespace(), tools=SimpleNamespace())
+    server = object.__new__(OneBotServer)
+    server.config = config
+    server.reply_engine = SimpleNamespace()
+    server.tools = SimpleNamespace()
     state = object.__new__(webui.WebUIState)
     state.server = server
 
@@ -120,10 +127,48 @@ def test_webui_reload_keeps_old_shadow_writes_detached(tmp_path, monkeypatch):
         shadow_cache = _topic_cache(server, "shadow")
         assert await state.reload_config() is enabled
         assert server.config is server.reply_engine.config is enabled
+        assert server._hd2_chat_glossary_topics is None
         shadow_cache.remember((1, "group:3", 2), ("sg-225sp-breaker-spray-pray",), time.monotonic())
         assert not glossary_prompt(server, "on", _event(), "那把呢？", "")
         assert _topic_cache(server, "on") is not shadow_cache
         assert glossary_prompt(server, "on", _event(), "HD2 鸟喷", "")
         assert glossary_prompt(server, "on", _event(), "那把呢？", "")
 
+        removed_scope = replace(enabled, hd2_chat_glossary_group_ids=())
+        next_config[0] = removed_scope
+        assert await state.reload_config() is removed_scope
+        assert server._hd2_chat_glossary_topics is None
+        next_config[0] = enabled
+        assert await state.reload_config() is enabled
+        assert not glossary_prompt(server, "on", _event(), "那把呢？", "")
+        assert glossary_prompt(server, "on", _event(), "HD2 鸟喷", "")
+        disabled = replace(enabled, hd2_chat_glossary_mode="off")
+        next_config[0] = disabled
+        assert await state.reload_config() is disabled
+        assert server._hd2_chat_glossary_topics is None
+
     asyncio.run(check())
+
+
+def test_replay_scores_the_rendered_hint_not_all_confirmed_entities(tmp_path):
+    from tools.replay_hd2_chat_glossary import replay
+
+    text = "HD2 鸟喷、电喷、RL-77、东线"
+    first_three = [
+        "sg-225sp-breaker-spray-pray", "arc-12-blitzer", "rl-77-airburst-rocket-launcher",
+    ]
+    fixtures = tmp_path / "fixtures.jsonl"
+    fixtures.write_text(
+        json.dumps({"text": text, "expected_entity_ids": first_three}, ensure_ascii=False)
+        + "\n"
+        + json.dumps(
+            {"text": text, "expected_entity_ids": [*first_three, "front:terminids"]},
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    result = replay(fixtures)
+    assert result["positive_entity_recall"]["count"] == 1
+    assert result["positive_entity_recall"]["total"] == 2
+    assert result["error_fixture_rows"] == [2]

@@ -73,6 +73,7 @@ from .server_glossary import (
     glossary_mode_for,
     glossary_prompt,
     glossary_text,
+    reset_glossary_topics,
     verified_glossary_quote,
 )
 from .server_delivery import _PartialDelivery, cached_origin_name
@@ -105,6 +106,9 @@ _END_CONVERSATION_FALLBACK_REPLIES = (
 
 
 class OneBotEventMixin:
+    def reset_hd2_glossary_topics(self) -> None:
+        reset_glossary_topics(self)
+
     async def _resolve_group_increase_name(
         self, websocket: Any, event: dict[str, Any]
     ) -> dict[str, Any]:

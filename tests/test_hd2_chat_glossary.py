@@ -75,6 +75,7 @@ def test_same_pair_loses_confirmation_when_bird_is_weak(snapshot):
 
 @pytest.mark.parametrize("text", [
     "HD2我说的不是鸟喷，是电喷",
+    "HD2我不是说鸟喷，我是说电喷",
     "HD2，刚才我说的不是鸟喷，其实是电喷",
     "HD2 不是鸟喷而是电喷",
     "HD2 鸟喷……我说的不是鸟喷，是电喷",
