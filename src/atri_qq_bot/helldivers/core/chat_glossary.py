@@ -36,6 +36,9 @@ _GAME_NAMES = {"hd2": ("hd2", "helldivers 2", "helldivers2", "绝地潜兵2", "�
 _NEGATED_GAME_PREFIXES = (
     "不是", "不是在聊", "不是在玩", "不聊", "不玩", "没在玩", "先不说", "不讨论",
 )
+_NEGATED_ENTITY_PREFIX = re.compile(r"(?<!是)不是(?:在说|说的)?\s*(?:[那这][把支个件]\s*)?$")
+_CORRECTION_START = re.compile(r"\s*(?:而是|其实是|我说的是|我指的是|是(?!不是))")
+_MANUAL_QUOTES = {"“": "”", "‘": "’", "「": "」", "『": "』", '"': '"', "'": "'"}
 
 
 class GlossaryState(StrEnum):
@@ -82,6 +85,7 @@ class GlossaryResult:
     confirmed: tuple[GlossaryCandidate, ...] = ()
     prompt_hint: str = ""
     reason: str = "no_match"
+    injected: tuple[GlossaryCandidate, ...] = ()
 
 
 def _ascii_alnum(char: str) -> bool:
@@ -109,6 +113,32 @@ def _blocks_previous_topic(text: str) -> bool:
 
 def _negated_game(text: str, start: int) -> bool:
     return text[max(0, start - 8) : start].rstrip().endswith(_NEGATED_GAME_PREFIXES)
+
+
+def _negated_entity(text: str, start: int) -> bool:
+    return bool(_NEGATED_ENTITY_PREFIX.search(text[max(0, start - 24) : start]))
+
+
+def _mask_manual_quotes(text: str) -> str:
+    """Remove quoted-within-quoted evidence without joining words around it."""
+    closers = []
+    kept = []
+    for index, char in enumerate(text):
+        apostrophe = (
+            char in {"'", "’"}
+            and 0 < index < len(text) - 1
+            and _ascii_alnum(text[index - 1])
+            and _ascii_alnum(text[index + 1])
+        )
+        if not apostrophe and closers and char == closers[-1]:
+            closers.pop()
+            kept.append(" ")
+        elif not apostrophe and char in _MANUAL_QUOTES:
+            closers.append(_MANUAL_QUOTES[char])
+            kept.append(" ")
+        else:
+            kept.append(" " if closers else char)
+    return "".join(kept)
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,14 +181,15 @@ class _Text:
         )
 
 
-def _clauses(text: str) -> Iterable[tuple[_Text, frozenset[str]]]:
+def _clauses(text: str) -> Iterable[tuple[_Text, frozenset[str], bool]]:
     parts = _CLAUSE_SEPARATOR.split(text)
     for index in range(0, len(parts), 2):
         preceding_topic = frozenset()
-        if index >= 2 and parts[index - 1] == ",":
+        after_comma = index >= 2 and parts[index - 1] == ","
+        if after_comma:
             label = parts[index - 2].strip()
             preceding_topic = frozenset(game for game, names in _GAME_NAMES.items() if label in names)
-        yield _Text(parts[index]), preceding_topic
+        yield _Text(parts[index]), preceding_topic, after_comma
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,17 +201,22 @@ class _Hit:
 
 def _hits(
     text: _Text, aliases: Mapping[str, tuple[AssetCandidate, ...]],
-) -> tuple[list[_Hit], list[tuple[int, int]]]:
+) -> tuple[list[_Hit], list[tuple[int, int]], set[tuple[str, str]]]:
     hits = [_Hit(start, end, rows) for key, rows in aliases.items() for start, end in text.spans(key)]
     # Reserve the most specific span even when its candidate is excluded. A
     # shorter alias inside that span must not reinstate the rejected context.
     occupied = bytearray(len(text.value))
     accepted = []
     excluded_spans = []
+    rejected_entities: set[tuple[str, str]] = set()
     for hit in sorted(hits, key=lambda item: (item.start - item.end, item.start)):
         if any(occupied[hit.start : hit.end]):
             continue
         occupied[hit.start : hit.end] = b"\1" * (hit.end - hit.start)
+        if _negated_entity(text.value, hit.start):
+            rejected_entities.update((row.game_id, row.entity_id) for row in hit.rows)
+            excluded_spans.append((hit.start, hit.end))
+            continue
         rows = tuple(
             row
             for row in hit.rows
@@ -190,7 +226,18 @@ def _hits(
             accepted.append(_Hit(hit.start, hit.end, rows))
         else:
             excluded_spans.append((hit.start, hit.end))
-    return sorted(accepted, key=lambda hit: hit.start), excluded_spans
+    if rejected_entities:
+        kept = []
+        for hit in accepted:
+            rows = tuple(
+                row for row in hit.rows if (row.game_id, row.entity_id) not in rejected_entities
+            )
+            if rows:
+                kept.append(_Hit(hit.start, hit.end, rows))
+            else:
+                excluded_spans.append((hit.start, hit.end))
+        accepted = kept
+    return sorted(accepted, key=lambda hit: hit.start), excluded_spans, rejected_entities
 
 
 def _local_clues(
@@ -273,7 +320,7 @@ def _best_rows(
             if len(options) == 1
             for row in options
             if (row.game_id, row.entity_id) in eligible_ids
-            and any(not _negated_game(quoted.value, start) for start, _ in quoted.spans(key))
+            and any(not _negated_entity(quoted.value, start) for start, _ in quoted.spans(key))
         }
         contextual = tuple(row for row in eligible if (row.game_id, row.entity_id) in quoted_ids)
         if len(contextual) == 1:
@@ -284,8 +331,14 @@ def _best_rows(
 
 def format_glossary_hint(candidates: Iterable[GlossaryCandidate]) -> str:
     """Render a short hint entirely from reviewed local assets."""
+    return _render_glossary_hint(candidates)[0]
 
+
+def _render_glossary_hint(
+    candidates: Iterable[GlossaryCandidate],
+) -> tuple[str, tuple[GlossaryCandidate, ...]]:
     lines = ["本地术语提示："]
+    injected = []
     count = len(lines[0])
     for candidate in candidates:
         line = f"- {candidate.display_name}"
@@ -296,10 +349,11 @@ def format_glossary_hint(candidates: Iterable[GlossaryCandidate]) -> str:
         if count + 1 + len(line) > _MAX_HINT_CHARS:
             continue
         lines.append(line)
+        injected.append(candidate)
         count += 1 + len(line)
-        if len(lines) > _MAX_HINT_ITEMS:
+        if len(injected) == _MAX_HINT_ITEMS:
             break
-    return "\n".join(lines) if len(lines) > 1 else ""
+    return ("\n".join(lines) if injected else ""), tuple(injected)
 
 
 @dataclass(frozen=True, slots=True)
@@ -344,24 +398,40 @@ class GlossarySnapshot:
             return GlossaryResult(GlossaryState.NONE, reason="input_too_long")
         candidates = {}
         confirmed = {}
-        ambiguous = False
+        ambiguous: set[tuple[str, str]] = set()
         any_excluded = False
+        any_rejected_entity = False
+        correction_topic: frozenset[str] = frozenset()
         previous_topic_allowed = not _blocks_previous_topic(normalized)
         current = _Text(normalized)
         rejected_games = frozenset(game_id for game_id in _GAME_NAMES if current.rejects_game(game_id))
         quote_text = normalize_alias_key(quote.text) if quote and len(quote.text) <= _MAX_INPUT else ""
         quoted = (
-            _Text(quote_text)
-            if 0 < len(quote_text) <= _MAX_INPUT
-            and previous_topic_allowed
-            and not _blocks_previous_topic(quote_text)
+            _Text(_mask_manual_quotes(quote_text))
+            if 0 < len(quote_text) <= _MAX_INPUT and previous_topic_allowed
             else None
         )
+        if quoted is not None and _blocks_previous_topic(quoted.value):
+            quoted = None
         quote_games = frozenset(game_id for game_id in _GAME_NAMES if quoted and quoted.mentions_game(game_id))
 
-        for matches, preceding_topic in _clauses(normalized):
-            hits, excluded_spans = _hits(matches, self._aliases)
+        for matches, preceding_topic, after_comma in _clauses(normalized):
+            if after_comma and _CORRECTION_START.match(matches.value):
+                preceding_topic |= correction_topic
+            hits, excluded_spans, rejected_entities = _hits(matches, self._aliases)
             any_excluded |= bool(excluded_spans)
+            correction_topic = frozenset()
+            if rejected_entities:
+                any_rejected_entity = True
+                # Keep the game of an item explicitly corrected in this turn, but
+                # carry that game context only to the immediately adjacent correction.
+                prior_games = {game for game, entity in rejected_entities if (game, entity) in confirmed}
+                named_games = {game for game in _GAME_NAMES if matches.mentions_game(game)}
+                correction_topic = (preceding_topic | named_games | prior_games) - rejected_games
+                for key in rejected_entities:
+                    candidates.pop(key, None)
+                    confirmed.pop(key, None)
+                ambiguous.difference_update(rejected_entities)
             by_game: dict[str, list[tuple[_Hit, AssetCandidate]]] = {}
             for hit in hits:
                 for row in hit.rows:
@@ -369,7 +439,10 @@ class GlossarySnapshot:
                     key = (row.game_id, row.entity_id)
                     if key not in candidates or row.strength == "strong":
                         candidates[key] = GlossaryCandidate.from_asset(row)
-            carry = previous_topic_allowed and bool(_CONTINUATION.match(matches.value))
+            carry = (
+                previous_topic_allowed and not any_rejected_entity
+                and bool(_CONTINUATION.match(matches.value))
+            )
             valid_quote_games = quote_games if carry else frozenset()
             valid_topic_ids = frozenset(topic_entity_ids) if carry else frozenset()
             games = {
@@ -387,7 +460,7 @@ class GlossarySnapshot:
                     quoted if carry else None, self._aliases,
                 )
                 if len(best) > 1:
-                    ambiguous = True
+                    ambiguous.update((row.game_id, row.entity_id) for row in best)
                 elif best:
                     row = best[0]
                     key = (row.game_id, row.entity_id)
@@ -398,7 +471,7 @@ class GlossarySnapshot:
             state, reason = GlossaryState.AMBIGUOUS, "unresolved_candidates"
         elif confirmed:
             state, reason = GlossaryState.CONFIRMED, "context_confirmed"
-        elif not previous_topic_allowed:
+        elif not previous_topic_allowed or any_rejected_entity:
             state = GlossaryState.UNCONFIRMED if candidates else GlossaryState.NONE
             reason = "game_conflict"
         elif candidates:
@@ -407,9 +480,10 @@ class GlossarySnapshot:
             state, reason = GlossaryState.NONE, "excluded"
         else:
             state, reason = GlossaryState.NONE, "no_match"
+        hint, injected = _render_glossary_hint(confirmed.values())
         return GlossaryResult(
             state, tuple(candidates.values()), tuple(confirmed.values()),
-            format_glossary_hint(confirmed.values()), reason,
+            hint, reason, injected,
         )
 
 
