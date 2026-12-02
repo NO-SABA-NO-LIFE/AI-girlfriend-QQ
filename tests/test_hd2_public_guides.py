@@ -72,6 +72,36 @@ def test_fixed_corpus_search_can_filter_public_metadata():
     assert not corpus.search("武器", version="0.1")
 
 
+@pytest.mark.parametrize("query,expected,excluded", [
+    ("ARC-12 1.3", "1.3", "1.2"),
+    ("ARC-12 --version 1.3", "1.3", "1.2"),
+    ('ARC-12 --section "主武器"', "1.2", "1.3"),
+    ("--source https://example.com/guide-v13", "1.3", "1.2"),
+    ('--version 1.3 --section "新版本主武器" --source https://example.com/guide-v13', "1.3", "1.2"),
+])
+def test_guide_command_filters_multiple_matching_document_versions(tmp_path, query, expected, excluded):
+    service = _service(tmp_path)
+    reply = service.command_reply(f"/hd2guide {query}", account_id=10001, session_key="group:20001")
+    assert f"文档版本 {expected}）" in reply
+    assert f"文档版本 {excluded}）" not in reply
+
+
+def test_guide_command_keeps_keyword_search_and_rejects_invalid_filters(tmp_path):
+    service = _service(tmp_path)
+
+    def reply(query):
+        return service.command_reply(f"/hd2guide {query}", account_id=10001, session_key="group:20001")
+
+    unfiltered = reply("ARC-12")
+    assert "文档版本 1.2）" in unfiltered and "文档版本 1.3）" in unfiltered
+    assert reply("ARC-12 --version 0.1") == "公开攻略中没有匹配的章节。"
+    assert reply("--version 1.3 --section 主武器") == "公开攻略中没有匹配的章节。"
+    assert reply("--source https://example.com/Guide-v13") == "公开攻略中没有匹配的章节。"
+    for invalid in ('ARC-12 --section "主武器', "ARC-12 --version", "--scope private:10002",
+                    "--version 1.2 --version 1.3"):
+        assert reply(invalid).startswith("用法：/hd2guide")
+
+
 @pytest.mark.parametrize("field,value", [
     ("game", "another_game"),
     ("schema_version", True),
@@ -153,7 +183,7 @@ def test_onebot_ingress_uses_only_verified_pilot_identity(
     server.send_reply = AsyncMock()
     event = {
         "post_type": "message", "message_type": "group", "self_id": event_account,
-        "group_id": group, "user_id": 10002, "message": "/hd2guide ARC-12",
+        "group_id": group, "user_id": 10002, "message": "/hd2guide ARC-12 1.3",
     }
     asyncio.run(server._handle_event(peer, event))
     if should_send:
@@ -162,6 +192,8 @@ def test_onebot_ingress_uses_only_verified_pilot_identity(
         assert len(messages) == 1
         assert isinstance(messages[0], OutgoingMessage) and messages[0].kind == "text"
         assert "ARC-12" in messages[0].content
+        assert "文档版本 1.3）" in messages[0].content
+        assert "文档版本 1.2）" not in messages[0].content
     else:
         server.send_reply.assert_not_awaited()
 
