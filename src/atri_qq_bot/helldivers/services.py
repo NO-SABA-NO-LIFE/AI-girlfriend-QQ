@@ -1328,6 +1328,9 @@ class HelldiversService:
         if not removed_ids:
             return await self._wiki_alias_candidates(query), True
 
+        expand = getattr(self.arsenal_client, "expand_merged_identity_ids", None)
+        if callable(expand):
+            removed_ids = expand(removed_ids)
         has_local_match = any(
             item_id.removeprefix("dionatha:") not in removed_ids
             and any(normalize_query(name) == key for name in names)

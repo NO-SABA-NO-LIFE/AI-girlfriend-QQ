@@ -1650,6 +1650,25 @@ class ArsenalClient:
         normalized = normalize_query(query)
         return bool(normalized) and normalized in _local_alias_keys()
 
+    @staticmethod
+    def _catalog_identity_ids(item: dict[str, Any]) -> frozenset[str]:
+        # The supplemental IDs are assigned by merge_equipment, not the
+        # provider or the alias text.
+        ids = (item.get("id"), *(item.get("_search_ids") or ()))
+        return frozenset(
+            value.removeprefix("dionatha:")
+            for value in ids
+            if isinstance(value, str) and value
+        )
+
+    def expand_merged_identity_ids(self, ids: frozenset[str]) -> frozenset[str]:
+        excluded = set(ids)
+        for item in getattr(self, "_merged_items", ()):
+            equivalents = self._catalog_identity_ids(item)
+            if not equivalents.isdisjoint(ids):
+                excluded.update(equivalents)
+        return frozenset(excluded)
+
     def _eligible_exact_aliases(
         self, query: str, removed_ids: frozenset[str]
     ) -> list[dict[str, Any]]:
@@ -1657,7 +1676,7 @@ class ArsenalClient:
         for lookup in dict.fromkeys((query.strip().casefold(), key)):
             matches = [
                 item for item in self._index.get(lookup, [])
-                if str(item.get("id") or "").removeprefix("dionatha:") not in removed_ids
+                if self._catalog_identity_ids(item).isdisjoint(removed_ids)
                 or any(
                     normalize_query(str(item.get(field) or "")) == key
                     for field in ("nameZh", "nameEn")

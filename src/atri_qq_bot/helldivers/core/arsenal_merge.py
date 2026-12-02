@@ -140,6 +140,8 @@ def merge_equipment(
         matches = by_key.get(key, []) if all(key) else []
         new = matches[0] if len(matches) == 1 else None
         result = copy.deepcopy(old)
+        # Search IDs carry only identities established by this merge.
+        result.pop("_search_ids", None)
         result["_source_versions"] = {"HD2Tool": primary_version or "未知"}
         result["_field_sources"] = {}
         result["_conflicts"] = []
@@ -249,6 +251,7 @@ def merge_equipment(
     for item in supplement:
         if id(item) not in consumed:
             result = copy.deepcopy(item)
+            result.pop("_search_ids", None)
             result["_source_versions"] = {
                 "dionatha": str(item.get("_data_version") or "未知")
             }

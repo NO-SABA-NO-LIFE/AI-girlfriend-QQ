@@ -113,6 +113,30 @@ def _run(coro: Any) -> str:
     return asyncio.run(coro)
 
 
+def _merged_alias_arsenal(
+    *additional_items: dict[str, Any], name: str = "高燃破裂者",
+) -> ArsenalClient:
+    arsenal = object.__new__(ArsenalClient)
+    arsenal._items = [
+        {
+            "id": "primary-breaker",
+            "slug": "incendiary-breaker",
+            "productKind": "weapons",
+            "nameZh": name,
+            "alternateNames": ["火连喷"],
+        },
+        *additional_items,
+    ]
+    arsenal._dionatha_items = [{
+        "id": "dionatha:sg-225ie-breaker-incendiary",
+        "slug": "incendiary-breaker",
+        "productKind": "weapons",
+    }]
+    arsenal._aliases = {}
+    arsenal._build_index()
+    return arsenal
+
+
 # ---------------------------------------------------------------------------
 # 本地俗称解析
 # ---------------------------------------------------------------------------
@@ -322,14 +346,22 @@ def test_removed_wiki_alias_guard_defaults_off(
 
 
 @pytest.mark.parametrize("args", [[" 火连喷　"], ["火连喷", "-f"], ["火连喷", "--full"]])
+@pytest.mark.parametrize("merged_catalog", [False, True])
 def test_removed_bare_alias_avoids_catalog_wiki_and_screenshot(
-    args: list[str], tmp_path: Path
+    args: list[str], merged_catalog: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     en = FakeWiki()
     zh = FakeWiki(results=[{"title": "无关结果"}])
     en.find_page = AsyncMock(return_value=None)
     zh.find_page = AsyncMock(return_value=None)
-    arsenal = SimpleNamespace(available=False, ensure_loaded=AsyncMock())
+    if merged_catalog:
+        arsenal = _merged_alias_arsenal()
+        arsenal.ensure_loaded = AsyncMock()
+        # Alternate source ID and an explicit entry keyed by its primary ID
+        # cannot restore the withdrawn nickname on the merged entity.
+        monkeypatch.setattr(services, "load_local_aliases", lambda: {"primary-breaker": ["火连喷"]})
+    else:
+        arsenal = SimpleNamespace(available=False, ensure_loaded=AsyncMock())
     svc = _make_service(wiki_client=en, wiki_zh_client=zh, arsenal_client=arsenal)
     svc.skip_removed_wiki_aliases = True
     bridge = object.__new__(HelldiversBridge)
@@ -369,15 +401,19 @@ def test_guard_preserves_ordinary_lookup(enabled: bool, query: str) -> None:
     assert zh.search_calls == [query]
 
 
-def test_guard_preserves_same_alias_on_another_cached_item() -> None:
+@pytest.mark.parametrize("merged_catalog", [False, True])
+def test_guard_preserves_same_alias_on_another_cached_item(merged_catalog: bool) -> None:
     zh = FakeWiki(direct=_page("另一装备", "正确的装备正文"))
     svc = _make_service(wiki_client=FakeWiki(), wiki_zh_client=zh)
     svc.skip_removed_wiki_aliases = True
-    arsenal = object.__new__(ArsenalClient)
-    old = {"id": "dionatha:sg-225ie-breaker-incendiary", "nameZh": "高燃破裂者"}
-    replacement = {"id": "new-item", "nameZh": "另一装备"}
-    arsenal._index = {"火连喷": [old, replacement]}
-    arsenal._items = [old, replacement]
+    replacement = {"id": "new-item", "nameZh": "另一装备", "alternateNames": ["火连喷"]}
+    if merged_catalog:
+        arsenal = _merged_alias_arsenal(replacement)
+    else:
+        arsenal = object.__new__(ArsenalClient)
+        old = {"id": "dionatha:sg-225ie-breaker-incendiary", "nameZh": "高燃破裂者"}
+        arsenal._index = {"火连喷": [old, replacement]}
+        arsenal._items = [old, replacement]
     svc.arsenal_client = arsenal
 
     assert "正确的装备正文" in _run(svc.get_wiki_message("火连喷"))
@@ -403,6 +439,18 @@ def test_guard_preserves_known_canonical_name(monkeypatch: pytest.MonkeyPatch) -
     )
     zh = FakeWiki(direct=_page("火连喷", "同名正式词条"))
     svc = _make_service(wiki_client=FakeWiki(), wiki_zh_client=zh)
+    svc.skip_removed_wiki_aliases = True
+
+    assert "同名正式词条" in _run(svc.get_wiki_message("火连喷"))
+    assert zh.page_calls == ["火连喷"]
+
+
+def test_guard_preserves_exact_formal_name_on_the_merged_entity() -> None:
+    zh = FakeWiki(direct=_page("火连喷", "同名正式词条"))
+    svc = _make_service(
+        wiki_client=FakeWiki(), wiki_zh_client=zh,
+        arsenal_client=_merged_alias_arsenal(name="火连喷"),
+    )
     svc.skip_removed_wiki_aliases = True
 
     assert "同名正式词条" in _run(svc.get_wiki_message("火连喷"))
