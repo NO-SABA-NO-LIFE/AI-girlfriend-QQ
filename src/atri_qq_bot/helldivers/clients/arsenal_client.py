@@ -1650,18 +1650,45 @@ class ArsenalClient:
         normalized = normalize_query(query)
         return bool(normalized) and normalized in _local_alias_keys()
 
-    def resolve_alias(self, query: str) -> dict[str, Any] | None:
+    def _eligible_exact_aliases(
+        self, query: str, removed_ids: frozenset[str]
+    ) -> list[dict[str, Any]]:
+        key = normalize_query(query)
+        for lookup in dict.fromkeys((query.strip().casefold(), key)):
+            matches = [
+                item for item in self._index.get(lookup, [])
+                if str(item.get("id") or "").removeprefix("dionatha:") not in removed_ids
+                or any(
+                    normalize_query(str(item.get(field) or "")) == key
+                    for field in ("nameZh", "nameEn")
+                )
+            ]
+            if matches:
+                return matches
+        return []
+
+    def has_eligible_exact_alias(self, query: str, removed_ids: frozenset[str]) -> bool:
+        """Check the loaded index without fetching either catalog."""
+        return bool(self._eligible_exact_aliases(query, removed_ids))
+
+    def resolve_alias(
+        self, query: str, *, removed_ids: frozenset[str] = frozenset()
+    ) -> dict[str, Any] | None:
         """Resolve an exact name/nickname to one catalog entry.
 
         Only unambiguous exact matches are returned.  Broad partial matches are
         deliberately rejected so a wiki lookup never jumps to an unrelated item.
+        The optional exclusion is per item and preserves exact canonical names.
         """
         query = str(query or "").strip()
         if not query:
             return None
         folded = query.casefold()
         normalized = normalize_query(folded)
-        bucket = self._index.get(folded) or self._index.get(normalized)
+        if removed_ids:
+            bucket = self._eligible_exact_aliases(query, removed_ids)
+        else:
+            bucket = self._index.get(folded) or self._index.get(normalized)
         if not bucket:
             return None
         bucket = self._preferred_kind_items(bucket, normalized)

@@ -8,8 +8,17 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from typing import Any
 
+import pytest
+
+from atri_qq_bot.helldivers import services
+from atri_qq_bot.helldivers.bridge import HelldiversBridge
+from atri_qq_bot.helldivers.clients.arsenal_client import ArsenalClient
+from atri_qq_bot.helldivers.config import HelldiversConfig
 from atri_qq_bot.helldivers.services import HelldiversService
 
 
@@ -301,3 +310,110 @@ def test_disabled_wiki_and_missing_client_are_guarded() -> None:
 def test_blank_query_returns_usage() -> None:
     svc = _make_service(wiki_client=FakeWiki(), wiki_zh_client=FakeWiki())
     assert "Wiki 查询用法" in _run(svc.get_wiki_message("   "))
+
+
+def test_removed_wiki_alias_guard_defaults_off(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("HD2_WIKI_SKIP_REMOVED_ALIASES", raising=False)
+    assert HelldiversConfig.from_env(tmp_path).get("skip_removed_wiki_aliases") is False
+    monkeypatch.setenv("HD2_WIKI_SKIP_REMOVED_ALIASES", "true")
+    assert HelldiversConfig.from_env(tmp_path).get("skip_removed_wiki_aliases") is True
+
+
+@pytest.mark.parametrize("args", [[" 火连喷　"], ["火连喷", "-f"], ["火连喷", "--full"]])
+def test_removed_bare_alias_avoids_catalog_wiki_and_screenshot(
+    args: list[str], tmp_path: Path
+) -> None:
+    en = FakeWiki()
+    zh = FakeWiki(results=[{"title": "无关结果"}])
+    en.find_page = AsyncMock(return_value=None)
+    zh.find_page = AsyncMock(return_value=None)
+    arsenal = SimpleNamespace(available=False, ensure_loaded=AsyncMock())
+    svc = _make_service(wiki_client=en, wiki_zh_client=zh, arsenal_client=arsenal)
+    svc.skip_removed_wiki_aliases = True
+    bridge = object.__new__(HelldiversBridge)
+    bridge.service = svc
+    capture = AsyncMock()
+    bridge.companion_playwright = SimpleNamespace(
+        output_dir=tmp_path, capture_wiki_html=capture,
+    )
+
+    result = asyncio.run(bridge._cmd_wiki(args, ""))
+
+    assert len(result) == 1
+    assert result[0].kind == "text"
+    assert "未找到相关词条" in result[0].content
+    assert "无关结果" not in result[0].content
+    assert "网页" not in result[0].content
+    assert en.page_calls == en.search_calls == zh.page_calls == zh.search_calls == []
+    en.find_page.assert_not_awaited()
+    zh.find_page.assert_not_awaited()
+    arsenal.ensure_loaded.assert_not_awaited()
+    capture.assert_not_awaited()
+
+
+@pytest.mark.parametrize("enabled, query", [
+    (False, "火连喷"),
+    (True, "火喷"),
+    (True, "高燃破裂者 火连喷"),
+    (True, "完全不认识的词"),
+])
+def test_guard_preserves_ordinary_lookup(enabled: bool, query: str) -> None:
+    zh = FakeWiki(results=[{"title": "Wiki 结果"}])
+    svc = _make_service(wiki_client=FakeWiki(), wiki_zh_client=zh)
+    svc.skip_removed_wiki_aliases = enabled
+
+    assert "Wiki 结果" in _run(svc.get_wiki_message(query))
+    assert zh.page_calls == [query]
+    assert zh.search_calls == [query]
+
+
+def test_guard_preserves_same_alias_on_another_cached_item() -> None:
+    zh = FakeWiki(direct=_page("另一装备", "正确的装备正文"))
+    svc = _make_service(wiki_client=FakeWiki(), wiki_zh_client=zh)
+    svc.skip_removed_wiki_aliases = True
+    arsenal = object.__new__(ArsenalClient)
+    old = {"id": "dionatha:sg-225ie-breaker-incendiary", "nameZh": "高燃破裂者"}
+    replacement = {"id": "new-item", "nameZh": "另一装备"}
+    arsenal._index = {"火连喷": [old, replacement]}
+    arsenal._items = [old, replacement]
+    svc.arsenal_client = arsenal
+
+    assert "正确的装备正文" in _run(svc.get_wiki_message("火连喷"))
+    assert zh.page_calls == ["另一装备"]
+    assert zh.search_calls == []
+
+
+def test_guard_preserves_active_local_alias_before_catalog_is_loaded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(services, "load_local_aliases", lambda: {"new-item": ["火连喷"]})
+    zh = FakeWiki(direct=_page("火连喷", "匹配的新词条"))
+    svc = _make_service(wiki_client=FakeWiki(), wiki_zh_client=zh)
+    svc.skip_removed_wiki_aliases = True
+
+    assert "匹配的新词条" in _run(svc.get_wiki_message("火连喷"))
+    assert zh.page_calls == ["火连喷"]
+
+
+def test_guard_preserves_known_canonical_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        services, "load_local_names", lambda: {"sg-225ie-breaker-incendiary": "火连喷"},
+    )
+    zh = FakeWiki(direct=_page("火连喷", "同名正式词条"))
+    svc = _make_service(wiki_client=FakeWiki(), wiki_zh_client=zh)
+    svc.skip_removed_wiki_aliases = True
+
+    assert "同名正式词条" in _run(svc.get_wiki_message("火连喷"))
+    assert zh.page_calls == ["火连喷"]
+
+
+def test_guard_respects_removal_table_updates(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(services, "load_local_alias_removals", dict)
+    zh = FakeWiki(direct=_page("火连喷", "恢复的词条"))
+    svc = _make_service(wiki_client=FakeWiki(), wiki_zh_client=zh)
+    svc.skip_removed_wiki_aliases = True
+
+    assert "恢复的词条" in _run(svc.get_wiki_message("火连喷"))
+    assert zh.page_calls == ["火连喷"]

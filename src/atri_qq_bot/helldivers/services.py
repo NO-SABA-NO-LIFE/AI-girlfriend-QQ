@@ -9,11 +9,18 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from unicodedata import normalize
 
 from ._logging import logger
 
 from .clients.api_client import HD2Client
-from .clients.arsenal_client import ArsenalClient
+from .clients.arsenal_client import (
+    ArsenalClient,
+    load_local_alias_removals,
+    load_local_aliases,
+    load_local_names,
+    normalize_query,
+)
 from .renderers.awaiting_orders_renderer import AwaitingOrdersRenderer
 from .core.cache import CacheService
 from .core.campaign_trends import CampaignTrendStore
@@ -91,6 +98,10 @@ _COMPANION_STATIC_TRANSLATIONS = {
     "sector": "扇区",
 }
 
+# Only reviewed standalone terms are blocked. An entity-scoped removal does
+# not by itself decide whether the same phrase can be searched in the Wiki.
+_WIKI_REMOVED_BARE_ALIASES = frozenset({"火连喷"})
+
 _ENGLISH_WORD_RE = re.compile(r"[A-Za-z][A-Za-z'-]*")
 _PRESERVED_ENGLISH_TOKENS = {
     "api",
@@ -153,6 +164,7 @@ class HelldiversService:
         wiki_client: WikiClient | None = None,
         wiki_zh_client: WikiClient | None = None,
         enable_wiki: bool = True,
+        skip_removed_wiki_aliases: bool = False,
         translate_wiki: bool = True,
         map_renderer: MapRenderer | None = None,
         enable_map: bool = True,
@@ -191,6 +203,7 @@ class HelldiversService:
         self.wiki_client = wiki_client
         self.wiki_zh_client = wiki_zh_client
         self.enable_wiki = enable_wiki
+        self.skip_removed_wiki_aliases = skip_removed_wiki_aliases
         self.translate_wiki = translate_wiki and enable_translation
         self.map_renderer = map_renderer
         self.enable_map = enable_map
@@ -1298,7 +1311,36 @@ class HelldiversService:
             query, results, search_url=client.search_url(query)
         )
 
-    async def _wiki_alias_candidates(self, query: str) -> list[str]:
+    async def _wiki_query_plan(self, query: str) -> tuple[list[str], bool]:
+        """Produce catalog titles and decide whether ordinary Wiki lookup is allowed."""
+        if (
+            not getattr(self, "skip_removed_wiki_aliases", False)
+            or normalize("NFKC", query).strip().casefold() not in _WIKI_REMOVED_BARE_ALIASES
+        ):
+            return await self._wiki_alias_candidates(query), True
+
+        key = normalize_query(query)
+        removed_ids = frozenset(
+            item_id.removeprefix("dionatha:")
+            for item_id, names in load_local_alias_removals().items()
+            if any(normalize_query(name) == key for name in names)
+        )
+        if not removed_ids:
+            return await self._wiki_alias_candidates(query), True
+
+        has_local_match = any(
+            item_id.removeprefix("dionatha:") not in removed_ids
+            and any(normalize_query(name) == key for name in names)
+            for item_id, names in load_local_aliases().items()
+        ) or any(normalize_query(name) == key for name in load_local_names().values())
+        checker = getattr(self.arsenal_client, "has_eligible_exact_alias", None)
+        if not has_local_match and not (callable(checker) and checker(query, removed_ids)):
+            return [], False
+        return await self._wiki_alias_candidates(query, removed_ids=removed_ids), True
+
+    async def _wiki_alias_candidates(
+        self, query: str, *, removed_ids: frozenset[str] = frozenset()
+    ) -> list[str]:
         """Resolve a nickname to its official catalog name.
 
         The catalog is loaded once on the first wiki query, with a short 3s cap
@@ -1319,13 +1361,14 @@ class HelldiversService:
             resolver = getattr(client, "resolve_alias", None)
             if not callable(resolver):
                 return []
-            item = resolver(query)
+            kwargs = {"removed_ids": removed_ids} if removed_ids else {}
+            item = resolver(query, **kwargs)
             if item is None and is_local:
                 # 敌人别名单独维护在 enemies 快照里；仅对本地的已知俗称补一次加载。
                 enemies_loader = getattr(client, "ensure_enemies", None)
                 if callable(enemies_loader):
                     await asyncio.wait_for(enemies_loader(), timeout=3.0)
-                    item = resolver(query)
+                    item = resolver(query, **kwargs)
         except Exception as exc:  # noqa: BLE001 - alias resolution must not block wiki
             logger.debug(f"[HD2] wiki alias resolve skipped: {exc}")
             return []
@@ -1348,7 +1391,10 @@ class HelldiversService:
         query = (query or "").strip()
         if not query:
             return None
-        candidates = [*await self._wiki_alias_candidates(query), query]
+        aliases, allow_lookup = await self._wiki_query_plan(query)
+        if not allow_lookup:
+            return None
+        candidates = [*aliases, query]
         for candidate in dict.fromkeys(candidates):
             client = self._wiki_client_for_query(candidate)
             if client is None:
@@ -1383,7 +1429,10 @@ class HelldiversService:
             return WIKI_USAGE
 
         # 本地俗称/简称先解析成官方中文名，避免“RL77”这类词直接查不到页面。
-        for candidate in await self._wiki_alias_candidates(query):
+        candidates, allow_lookup = await self._wiki_query_plan(query)
+        if not allow_lookup:
+            return format_wiki_search_results(query, [])
+        for candidate in candidates:
             client = self._wiki_client_for_query(candidate)
             if client is None:
                 continue
