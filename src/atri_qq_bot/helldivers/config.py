@@ -87,6 +87,7 @@ _SCHEMA: dict[str, tuple[str, Any]] = {
     "translation_min_interval_seconds": ("HD2_TRANSLATION_MIN_INTERVAL", 0),
     # —— Wiki ——
     "enable_wiki": ("HD2_WIKI", True),
+    "skip_removed_wiki_aliases": ("HD2_WIKI_SKIP_REMOVED_ALIASES", False),
     "wiki_base": ("HD2_WIKI_BASE", "https://helldivers.wiki.gg"),
     "wiki_api_path": ("HD2_WIKI_API_PATH", "/api.php"),
     "wiki_cache_ttl": ("HD2_WIKI_CACHE_TTL", 21600),
