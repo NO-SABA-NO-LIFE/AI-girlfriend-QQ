@@ -12,12 +12,17 @@ lookup. If a recommendation later needs verification, the caller should verify
 each recognized fact through an explicit fact request.
 
 The equipment path uses the same text backend as `hd2data internal=true` and
-limits Phase 2 to exact entity IDs. The warfront path reads the existing campaign
-snapshot without starting a refresh. It reports the snapshot's fetch time and
-declines stale or invalid data. A fresh empty list is a valid result. Game
-version and source event time are optional receipt fields. Populate them from
-authoritative metadata when available. The fetch time is never treated as the
-time of a game event.
+limits Phase 2 to exact entity IDs. The legacy command retains its text response.
+The Phase 2 receipt lists the selected entry's source snapshots. Each HD2Tool or
+Dionatha record can include its catalog version and local cache save time.
+Merged records retain separate metadata for each source. A catalog version
+does not populate the game version. A local file timestamp does not populate
+either the source data time or upstream fetch time.
+
+The warfront path reads the existing campaign snapshot without starting a
+refresh. It reports the snapshot's fetch time and declines stale or invalid
+data. A fresh empty list is a valid result. Game version and source event time
+remain unset when the source does not supply them.
 
 In both paths the caller receives a typed result. Neither path queues a QQ
 message or creates an image. A timeout, permission denial, unresolved entity,

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import os
 from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -13,6 +15,8 @@ from atri_qq_bot.helldivers.core.cache import CacheEntry, CacheService
 from atri_qq_bot.helldivers.core.fact_query import (
     FactKind,
     FactRequest,
+    FactResult,
+    FactSourceSnapshot,
     FactStatus,
     RecognitionState,
     TurnIntent,
@@ -77,21 +81,20 @@ def test_fact_switch_is_off_by_default(monkeypatch, tmp_path, env_value, enabled
     ],
 )
 def test_denials_and_non_fact_intents_do_not_call_a_backend(config, allowed, intent, recognition, expected):
-    service = SimpleNamespace(get_arsenal_fact_text=AsyncMock(), get_cached_warfront_fact=AsyncMock())
+    service = SimpleNamespace(get_arsenal_fact=AsyncMock(), get_cached_warfront_fact=AsyncMock())
     item = replace(ARSENAL, intent=intent, recognition=recognition)
     assert _verify(config, service, item, allowed=allowed).status is expected
-    service.get_arsenal_fact_text.assert_not_awaited()
+    service.get_arsenal_fact.assert_not_awaited()
     service.get_cached_warfront_fact.assert_not_awaited()
 
 
-@pytest.mark.parametrize(("text", "expected"), [("已核实", FactStatus.OK), ("", FactStatus.UNAVAILABLE),
-    ("❌ 未找到", FactStatus.UNAVAILABLE), ("⏳ 同步中", FactStatus.UNAVAILABLE)])
-def test_arsenal_uses_text_only_exact_id(text, expected):
-    facts = AsyncMock(return_value=text)
-    service = SimpleNamespace(get_arsenal_fact_text=facts, get_cached_warfront_fact=AsyncMock())
-    result = _verify(_config(), service)
-    assert result.status is expected
-    facts.assert_awaited_once_with(ARSENAL.target, exact_id=True)
+@pytest.mark.parametrize("status", [FactStatus.OK, FactStatus.UNAVAILABLE])
+def test_typed_arsenal_fact_preserves_backend_result(status):
+    expected = FactResult(status, "资料", source="军需簿")
+    facts = AsyncMock(return_value=expected)
+    service = SimpleNamespace(get_arsenal_fact=facts, get_cached_warfront_fact=AsyncMock())
+    assert _verify(_config(), service) == expected
+    facts.assert_awaited_once_with(ARSENAL.target)
     service.get_cached_warfront_fact.assert_not_awaited()
 
 
@@ -105,14 +108,14 @@ def test_deadline_is_enforced_and_cancellation_is_preserved():
             finally:
                 cancelled.set()
 
-        service = SimpleNamespace(get_arsenal_fact_text=AsyncMock(side_effect=slow))
+        service = SimpleNamespace(get_arsenal_fact=AsyncMock(side_effect=slow))
         config = _config()
         loop = asyncio.get_running_loop()
         result = await verify_text_fact(
             config, service, ARSENAL, hd2_nl_allowed=True, deadline=loop.time() - 1
         )
         assert result.status is FactStatus.TIMEOUT
-        service.get_arsenal_fact_text.assert_not_awaited()
+        service.get_arsenal_fact.assert_not_awaited()
 
         result = await verify_text_fact(
             config, service, ARSENAL, hd2_nl_allowed=True, deadline=loop.time() + 0.01
@@ -132,7 +135,7 @@ def test_deadline_is_enforced_and_cancellation_is_preserved():
 
 
 def test_backend_exception_becomes_unavailable():
-    service = SimpleNamespace(get_arsenal_fact_text=AsyncMock(side_effect=OSError("offline")))
+    service = SimpleNamespace(get_arsenal_fact=AsyncMock(side_effect=OSError("offline")))
     assert _verify(_config(), service).status is FactStatus.UNAVAILABLE
 
 
@@ -163,11 +166,11 @@ def test_strict_text_facts_cannot_return_the_fuzzy_arsenal_hit():
         resolve_entity_id=lambda key: None,
         search=lambda key: pytest.fail("strict queries cannot read the fuzzy search"),
     )
-    service = SimpleNamespace(arsenal_client=client)
-    result = asyncio.run(
-        HelldiversService.get_arsenal_fact_text(service, ARSENAL.target, exact_id=True)
-    )
-    assert result.startswith("❌")
+    service = HelldiversService.__new__(HelldiversService)
+    service.arsenal_client = client
+    result = asyncio.run(service.get_arsenal_fact(ARSENAL.target))
+    assert result.status is FactStatus.UNAVAILABLE
+    assert asyncio.run(service.get_arsenal_fact_text(ARSENAL.target, exact_id=True)).startswith("❌")
 
 
 @pytest.mark.parametrize(
@@ -201,3 +204,61 @@ def test_read_only_warfront_uses_cache_and_labels_its_freshness(tmp_path, monkey
         assert "Test" in result.text
     fetcher.assert_not_awaited()
     assert not list(cache.cache_dir.iterdir())
+
+
+def test_fact_uses_provenance_from_the_selected_merged_entry(tmp_path, monkeypatch):
+    client = ArsenalClient(tmp_path)
+    snapshot = tmp_path / "primary_snapshot.json"
+    snapshot.write_text(json.dumps({
+        "catalog": {
+            "meta": {"dataVersion": "2026-10-20"},
+            "items": [{"id": ARSENAL.target, "nameEn": "Breaker", "productKind": "weapons"}],
+        },
+        "aliases": {"entries": []},
+    }), encoding="utf-8")
+    os.utime(snapshot, (100, 100))
+    client._dionatha_items = [
+        {
+            "id": f"dionatha:{ARSENAL.target}",
+            "productKind": "weapons",
+            "_data_version": "2026-10-23",
+            "_updated_at": 200.0,
+        }
+    ]
+    assert client._load_from(tmp_path / "catalog.json", tmp_path / "aliases.json")
+    monkeypatch.setattr(client, "ensure_loaded", AsyncMock())
+    monkeypatch.setattr(client, "ensure_enemies", AsyncMock())
+    service = HelldiversService.__new__(HelldiversService)
+    service.arsenal_client = client
+
+    fact = _verify(_config(), service)
+    assert fact.status is FactStatus.OK
+    assert fact.text == asyncio.run(service.get_arsenal_fact_text(ARSENAL.target, exact_id=True))
+    assert fact.source_snapshots == (
+        FactSourceSnapshot("HD2Tool", "2026-10-20", 100.0),
+        FactSourceSnapshot("dionatha", "2026-10-23", 200.0),
+    )
+    assert fact.game_version is None
+    assert fact.data_at is None
+    assert fact.fetched_at is None
+
+
+def test_unknown_versions_and_timestamps_are_not_invented():
+    item = {
+        "id": ARSENAL.target,
+        "nameEn": "Breaker",
+        "productKind": "weapons",
+        "_source_versions": {"dionatha": "未知"},
+        "_updated_at": float("nan"),
+    }
+    service = HelldiversService.__new__(HelldiversService)
+    service.arsenal_client = SimpleNamespace(
+        ensure_loaded=AsyncMock(),
+        ensure_enemies=AsyncMock(),
+        resolve_entity_id=lambda key: item if key == ARSENAL.target else None,
+        aliases_for=lambda _key: [],
+    )
+    fact = _verify(_config(), service)
+    assert fact.status is FactStatus.OK
+    assert fact.source_snapshots == (FactSourceSnapshot("dionatha"),)
+    assert not fact.game_version and fact.data_at is None and fact.fetched_at is None

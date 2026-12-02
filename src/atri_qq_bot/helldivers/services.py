@@ -65,7 +65,7 @@ from .core.steam_parser import ParsedSteamContent, SteamBlock, parse_steam_conte
 from .renderers.steam_renderer import SteamRenderer
 from .core.text_utils import clean_game_text
 from .clients.translator import TranslationCache, TranslationService
-from .core.fact_query import FactResult, FactStatus
+from .core.fact_query import FactResult, FactSourceSnapshot, FactStatus
 from .core.war_state import WarState, normalize_faction, planet_index, planet_name
 from .renderers.warfront_renderer import WarfrontRenderer
 from .clients.wiki_client import WikiClient
@@ -1207,8 +1207,18 @@ class HelldiversService:
         优先），但不渲染卡片，直接返回 format_arsenal_fact 的紧凑文本。
         装备数据读本地；敌人部位护甲走 fetch_enemy_armor 缓存。
         """
+        return (await self._get_arsenal_fact(query, exact_id=exact_id)).text
+
+    async def get_arsenal_fact(self, entity_id: str) -> FactResult:
+        """Read a canonical entry with the provenance of its catalog snapshots."""
+        fact = await self._get_arsenal_fact(entity_id, exact_id=True)
+        if fact.status is FactStatus.UNAVAILABLE:
+            return FactResult(FactStatus.UNAVAILABLE, "暂时没有可核验的资料。")
+        return fact
+
+    async def _get_arsenal_fact(self, query: str, *, exact_id: bool) -> FactResult:
         if self.arsenal_client is None:
-            return "❌ 数据库功能未启用。"
+            return FactResult(FactStatus.UNAVAILABLE, "❌ 数据库功能未启用。")
         await self.arsenal_client.ensure_loaded()
         # 敌人数据独立加载，失败不影响装备查询
         try:
@@ -1231,10 +1241,10 @@ class HelldiversService:
                 self.arsenal_client._dionatha_task is not None
                 and not self.arsenal_client._dionatha_task.done()
             ):
-                return "⏳ 装备目录正在同步，请稍后重试查询。"
+                return FactResult(FactStatus.UNAVAILABLE, "⏳ 装备目录正在同步，请稍后重试查询。")
             if not self.arsenal_client.available:
-                return "❌ 暂无可用装备或敌人缓存，上游请求失败，请稍后重试。"
-            return f"❌ 未找到与“{query}”匹配的装备或敌人。"
+                return FactResult(FactStatus.UNAVAILABLE, "❌ 暂无可用装备或敌人缓存，上游请求失败，请稍后重试。")
+            return FactResult(FactStatus.UNAVAILABLE, f"❌ 未找到与“{query}”匹配的装备或敌人。")
 
         # 敌人条目优先（"泰坦" 同时命中护甲和敌人时选敌人）
         item = results[0]
@@ -1251,10 +1261,35 @@ class HelldiversService:
                 )
             except (TypeError, ValueError, OSError, AttributeError) as e:
                 logger.warning(f"[HD2] enemy armor load error: {e}")
-            return format_arsenal_fact(item, armor_parts=armor_parts)
+            text = format_arsenal_fact(item, armor_parts=armor_parts)
+        else:
+            aliases = self.arsenal_client.aliases_for(str(item.get("id") or ""))
+            text = format_arsenal_fact(item, aliases=aliases)
 
-        aliases = self.arsenal_client.aliases_for(str(item.get("id") or ""))
-        return format_arsenal_fact(item, aliases=aliases)
+        if not text or text.startswith(("❌", "⏳")):
+            return FactResult(FactStatus.UNAVAILABLE, text)
+
+        snapshots = []
+        versions = item.get("_source_versions")
+        if exact_id and isinstance(versions, dict):
+            for name, timestamp_key in (
+                ("HD2Tool", "_primary_cache_saved_at"), ("dionatha", "_updated_at"),
+            ):
+                if name not in versions:
+                    continue
+                version = versions[name]
+                known_version = version.strip() if isinstance(version, str) else ""
+                cached_at = item.get(timestamp_key)
+                known_timestamp = (
+                    cached_at if type(cached_at) in (float, int)
+                    and math.isfinite(cached_at) and cached_at > 0 else None
+                )
+                snapshots.append(FactSourceSnapshot(
+                    name,
+                    known_version if known_version and known_version != "未知" else None,
+                    known_timestamp,
+                ))
+        return FactResult(FactStatus.OK, text, source="军需簿", source_snapshots=tuple(snapshots))
 
     async def _wiki_lookup(
         self,
