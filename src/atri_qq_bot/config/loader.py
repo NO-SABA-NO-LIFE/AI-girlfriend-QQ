@@ -86,6 +86,18 @@ def _build_config(root: Path) -> BotConfig:
         modes = ", ".join(sorted(VALID_REPLY_MODES))
         raise ValueError(f"REPLY_MODE must be one of: {modes}")
 
+    glossary_mode = _env("HD2_CHAT_GLOSSARY_MODE", "off").lower()
+    if glossary_mode not in {"off", "shadow", "on"}:
+        glossary_mode = "off"
+    try:
+        glossary_groups = tuple(
+            group_id for group_id in _env_int_tuple("HD2_CHAT_GLOSSARY_GROUP_IDS", ())
+            if group_id > 0
+        )
+    except ValueError:
+        glossary_mode = "off"
+        glossary_groups = ()
+
     openai_base_url = _env("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
     openai_model = _supported_model_alias(
         openai_base_url,
@@ -342,6 +354,8 @@ def _build_config(root: Path) -> BotConfig:
         llm_tool_max_calls=max(1, min(4, _env_int("LLM_TOOL_MAX_CALLS", 2))),
         llm_agent_protocol_enabled=_env_bool("LLM_AGENT_PROTOCOL_ENABLED", False),
         hd2_natural_language_enabled=_env_bool("HD2_NATURAL_LANGUAGE_ENABLED", True),
+        hd2_chat_glossary_mode=glossary_mode,
+        hd2_chat_glossary_group_ids=glossary_groups,
         llm_agent_max_steps=max(2, min(10, _env_int("LLM_AGENT_MAX_STEPS", 6))),
         llm_agent_max_tool_calls=max(
             1,

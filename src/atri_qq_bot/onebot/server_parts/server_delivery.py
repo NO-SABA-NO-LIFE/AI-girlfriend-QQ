@@ -309,6 +309,7 @@ class OneBotDeliveryMixin:
         event: dict[str, Any],
         *,
         deadline: float | None = None,
+        on_resolved: Callable[[str, dict[str, Any], Any], None] | None = None,
     ) -> tuple[str, str, list[dict[str, Any]], str, str, float]:
         """解析用户引用的消息，供本轮模型和多模态工具共同使用。
 
@@ -331,6 +332,8 @@ class OneBotDeliveryMixin:
         if isinstance(reply_payload, dict) and _quoted_payload_matches(event, message_id, reply_payload, bot_qq):
             inline_message = extract_reply_inline_message(event)
         if inline_message is not None:
+            if on_resolved is not None:
+                on_resolved(message_id, reply_payload, inline_message)
             inline_sender = reply_payload.get("sender")
             return (
                 message_id,
@@ -352,6 +355,8 @@ class OneBotDeliveryMixin:
                 )
             data = _quoted_response_data(event, message_id, result, bot_qq)
             if data is not None and (quoted_message := data.get("message")) is not None:
+                if on_resolved is not None:
+                    on_resolved(message_id, data, quoted_message)
                 return (
                     message_id,
                     extract_plain_text(quoted_message),
