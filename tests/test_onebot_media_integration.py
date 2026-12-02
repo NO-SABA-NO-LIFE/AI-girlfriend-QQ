@@ -913,7 +913,7 @@ def test_chat_glossary_uses_only_current_segments_and_verified_quote(
         calls.append((text, quote.text if quote else ""))
         return SimpleNamespace(
             prompt_hint="术语测试提示",
-            confirmed=(), reason="test_fixture", state="confirmed",
+            confirmed=(), injected=(), reason="test_fixture", state="confirmed",
         )
 
     server._hd2_chat_glossary_runtime = SimpleNamespace(snapshot=SimpleNamespace(
@@ -964,3 +964,35 @@ def test_invalid_chat_glossary_config_fails_closed(mode, groups):
         "HD2_CHAT_GLOSSARY_GROUP_IDS": groups,
     })
     assert config.hd2_chat_glossary_mode == "off"
+
+
+def test_chat_glossary_matches_an_accepted_transcript(tmp_path, monkeypatch):
+    from atri_qq_bot.voice.schema import TranscriptionResult
+
+    server, engine = _media_server(
+        tmp_path, hd2_chat_glossary_mode="on", owner_qqs=(10002,),
+    )
+    prompt = []
+
+    async def transcribe(*_args):
+        return TranscriptionResult("HD2 鸟喷")
+
+    async def reply(*_args, **kwargs):
+        prompt.append(kwargs["extra_system"] or "")
+        return "ok"
+
+    async def send(*_args, **_kwargs):
+        return "ok"
+
+    monkeypatch.setattr(server.voice, "transcribe_event", transcribe)
+    monkeypatch.setattr(engine, "reply", reply)
+    monkeypatch.setattr(server, "send_reply", send)
+    event = {
+        "post_type": "message", "message_type": "private", "user_id": 10002,
+        "self_id": 10001, "message_id": 203, "sender": {"user_id": 10002},
+        "message": [{"type": "record", "data": {"file": "HD2 电喷.ogg"}}],
+    }
+    asyncio.run(server._handle_event(object(), event))
+    assert len(prompt) == 1
+    assert "SG-225SP" in prompt[0]
+    assert "ARC-12" not in prompt[0]

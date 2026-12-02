@@ -493,6 +493,9 @@ class WebUIState:
             self.config = new_config
             self.memory_admin = memory_admin_for_config(new_config)
             self.server.config = new_config
+            reset_glossary_topics = getattr(self.server, "reset_hd2_glossary_topics", None)
+            if reset_glossary_topics is not None:
+                reset_glossary_topics()
             self.server.reply_engine.config = new_config
             if hasattr(self.server.reply_engine, "memory"):
                 self.server.reply_engine.memory.update_retrieval_config(new_config)

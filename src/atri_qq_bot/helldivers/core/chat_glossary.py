@@ -36,8 +36,8 @@ _GAME_NAMES = {"hd2": ("hd2", "helldivers 2", "helldivers2", "绝地潜兵2", "�
 _NEGATED_GAME_PREFIXES = (
     "不是", "不是在聊", "不是在玩", "不聊", "不玩", "没在玩", "先不说", "不讨论",
 )
-_NEGATED_ENTITY_PREFIX = re.compile(r"(?<!是)不是(?:在说|说的)?\s*(?:[那这][把支个件]\s*)?$")
-_CORRECTION_START = re.compile(r"\s*(?:而是|其实是|我说的是|我指的是|是(?!不是))")
+_NEGATED_ENTITY_PREFIX = re.compile(r"(?<!是)不是(?:在说|说的?)?\s*(?:[那这][把支个件]\s*)?$")
+_CORRECTION_START = re.compile(r"\s*(?:而是|其实是|我是说|我说的是|我指的是|是(?!不是))")
 _MANUAL_QUOTES = {"“": "”", "‘": "’", "「": "」", "『": "』", '"': '"', "'": "'"}
 
 

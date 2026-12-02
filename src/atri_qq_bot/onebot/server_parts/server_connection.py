@@ -54,6 +54,8 @@ from .helpers import (
     _onebot_status_is_healthy,
 )
 
+from .server_glossary import reset_glossary_topics
+
 LOGGER = logging.getLogger("atri.onebot")
 
 # 自然语言 HD2 结果的复用窗口：与 bridge 侧 300 秒数据缓存对齐。
@@ -758,6 +760,7 @@ class OneBotConnectionMixin:
         否则新账号的记忆会写进旧账号的库，而且不会报错。
         """
         self.config = context.config
+        reset_glossary_topics(self)
         for name in ACCOUNT_SCOPED_ATTRIBUTES:
             setattr(self, name, context.resources.get(name))
         self._recent_visual_contexts = {}
