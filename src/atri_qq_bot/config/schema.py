@@ -186,6 +186,7 @@ class BotConfig:
     # 自然语言触发 Helldivers 情报：私聊直接可用，群聊仅在被 @ 时可用。
     hd2_natural_language_enabled: bool = True
     hd2_chat_glossary_mode: str = "off"
+    hd2_chat_topic_memory: bool = False
     hd2_chat_glossary_group_ids: tuple[int, ...] = ()
     llm_agent_max_steps: int = 6
     llm_agent_max_tool_calls: int = 3
