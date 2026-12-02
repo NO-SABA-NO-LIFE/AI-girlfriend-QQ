@@ -890,3 +890,77 @@ def test_attribution_log_redacts_ids_and_prunes_old_rotations(tmp_path):
     assert not expired.exists()
     if os.name != "nt":
         assert path.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize(("mode", "group", "quote_group", "expected"), [
+    ("off", 20001, 20001, None),
+    ("shadow", 20001, 20001, "HD2 东线"),
+    ("on", 20001, 20001, "HD2 东线"),
+    ("on", 20001, None, ""),
+    ("on", 20002, 20002, None),
+])
+def test_chat_glossary_uses_only_current_segments_and_verified_quote(
+    tmp_path, monkeypatch, mode, group, quote_group, expected
+):
+    server, engine = _media_server(
+        tmp_path, hd2_chat_glossary_mode=mode, hd2_chat_glossary_group_ids=(20001,),
+    )
+    calls = []
+    prompt = []
+    actions = []
+
+    def resolve(text, *, quote=None, **_kwargs):
+        calls.append((text, quote.text if quote else ""))
+        return SimpleNamespace(
+            prompt_hint="术语测试提示",
+            confirmed=(), reason="test_fixture", state="confirmed",
+        )
+
+    server._hd2_chat_glossary_runtime = SimpleNamespace(snapshot=SimpleNamespace(
+        resolve=resolve, data_version="fixture",
+    ))
+
+    async def reply(*_args, **kwargs):
+        prompt.append(kwargs)
+        return "ok"
+
+    async def send(*_args, **_kwargs):
+        return "ok"
+
+    async def action(_websocket, name, *_args):
+        actions.append(name)
+        return {"status": "failed", "retcode": 1404}
+
+    monkeypatch.setattr(engine, "reply", reply)
+    monkeypatch.setattr(server, "send_reply", send)
+    monkeypatch.setattr(server, "call_action_and_wait", action)
+    event = {
+        "post_type": "message", "message_type": "group", "group_id": group,
+        "self_id": 10001, "user_id": 10002, "message_id": 102,
+        "sender": {"user_id": 10002},
+        "message": [
+            {"type": "reply", "data": {"id": 101}},
+            {"type": "at", "data": {"qq": "10001"}},
+            {"type": "text", "data": {"text": "那鸟喷呢？"}},
+            {"type": "file", "data": {"name": "电喷"}},
+        ],
+        "reply": {
+            "message_id": 101, "group_id": quote_group,
+            "sender": {"user_id": 10004}, "message": "HD2 东线",
+        },
+    }
+    asyncio.run(server._handle_event(object(), event))
+    assert len(prompt) == 1
+    assert prompt[0]["hd2_nl_allowed"] is True
+    assert ("术语测试提示" in (prompt[0]["extra_system"] or "")) == (mode == "on" and expected is not None)
+    assert calls == ([] if expected is None else [("那鸟喷呢？", expected)])
+    assert "get_msg" not in actions
+
+
+@pytest.mark.parametrize(("mode", "groups"), [("typo", "123"), ("on", "oops")])
+def test_invalid_chat_glossary_config_fails_closed(mode, groups):
+    config = load_config(overrides={
+        "HD2_CHAT_GLOSSARY_MODE": mode,
+        "HD2_CHAT_GLOSSARY_GROUP_IDS": groups,
+    })
+    assert config.hd2_chat_glossary_mode == "off"

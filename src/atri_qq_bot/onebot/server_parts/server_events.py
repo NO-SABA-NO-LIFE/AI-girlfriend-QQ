@@ -69,6 +69,12 @@ from .helpers import (
     _should_reuse_cached_visual,
 )
 from .server_connection import _note_hd2_turn_text, _record_hd2_msg_ids
+from .server_glossary import (
+    glossary_mode_for,
+    glossary_prompt,
+    glossary_text,
+    verified_glossary_quote,
+)
 from .server_delivery import _PartialDelivery, cached_origin_name
 
 LOGGER = logging.getLogger("atri.onebot")
@@ -644,6 +650,17 @@ class OneBotEventMixin:
             history_quote_refs = self.reply_engine.memory.history_image_refs(
                 conversation_id, requested_quote_id
             )
+        glossary_config = self.config
+        glossary_mode = glossary_mode_for(glossary_config, event) if is_message else "off"
+        glossary_quote = ""
+        quote_options: dict[str, Any] = {}
+        if glossary_mode != "off" and requested_quote_id:
+            def capture_glossary_quote(message_id, payload, message):
+                nonlocal glossary_quote
+                glossary_quote = verified_glossary_quote(
+                    glossary_config, event, message_id, payload, message
+                )
+            quote_options["on_resolved"] = capture_glossary_quote
         (
             quoted_message_id,
             quoted_text,
@@ -651,7 +668,9 @@ class OneBotEventMixin:
             quoted_sender_name,
             quoted_sender_id,
             quoted_sent_at,
-        ) = await self._resolve_quoted_message(websocket, event, deadline=analysis_deadline)
+        ) = await self._resolve_quoted_message(
+            websocket, event, deadline=analysis_deadline, **quote_options
+        )
 
         cached_images: list[CachedImage] = []
         cache = getattr(self, "_visual_followup_cache", None) if visual_history else None
@@ -1002,6 +1021,17 @@ class OneBotEventMixin:
                     f" 工具的 command=\"{hinted_command}\"。若确认是在询问《Helldivers 2》"
                     "情报，请直接调用该工具；与游戏无关则正常对话。"
                 )
+
+        if glossary_mode != "off" and self.config is glossary_config:
+            current_glossary_text = (
+                voice_transcript.text if voice_transcript is not None
+                else glossary_text(event.get("message"))
+            )
+            glossary_hint = glossary_prompt(
+                self, glossary_mode, event, current_glossary_text, glossary_quote
+            )
+            if glossary_hint:
+                extra_system = f"{extra_system}\n{glossary_hint}" if extra_system else glossary_hint
 
         generation_deadline = budget.hard_deadline if budget is not None else None
         generation_options = (
