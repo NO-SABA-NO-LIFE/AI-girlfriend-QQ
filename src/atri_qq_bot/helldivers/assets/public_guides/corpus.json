@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "game": "hd2",
+  "sections": [
+    {
+      "document_id": "hd2_sources",
+      "version": "1.0",
+      "section": "核对补丁版本",
+      "title": "绝地潜兵 2 攻略来源",
+      "source": "https://arrowhead.zendesk.com/hc/en-us/sections/12541983411100-Latest-patch-notes",
+      "text": "对照 Arrowhead 的更新公告，确认攻略所用的游戏补丁。伤害、穿甲和武器配件会随更新调整。比较旧攻略时，先确认装备型号与补丁，再核对对应的平衡性变更。这里的文档版本指本攻略的版本。"
+    },
+    {
+      "document_id": "hd2_sources",
+      "version": "1.0",
+      "section": "核对尖端前线战争债券和武器型号",
+      "title": "绝地潜兵 2 攻略来源",
+      "source": "https://blog.playstation.com/2024/03/07/helldivers-2-new-warbond-launches-march-14-first-look-at-new-weapons-armor-and-more/",
+      "text": "PlayStation 的 Cutting Edge（尖端前线）公告列出 ARC-12 Blitzer、LAS-16 Sickle 和 SG-8P Punisher Plasma。对照完整型号可区分武器变体。公告用于核对该批装备的来源与英文名，当前数值以对应补丁的游戏内资料为准。"
+    }
+  ]
+}
