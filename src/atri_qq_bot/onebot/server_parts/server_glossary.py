@@ -2,9 +2,20 @@
 from __future__ import annotations
 
 import logging
+import time
+from dataclasses import replace
 from typing import Any
 
-from ...helldivers.core.chat_glossary import GlossaryRuntime, VerifiedQuote
+from ...helldivers.core.chat_glossary import (
+    GlossaryRuntime,
+    GlossaryState,
+    VerifiedQuote,
+    continues_topic,
+    format_glossary_hint,
+    is_topic_only_followup,
+)
+from .glossary_topics import GlossaryTopics
+from .helpers import _conversation_id
 
 LOGGER = logging.getLogger("atri.onebot.glossary")
 
@@ -82,9 +93,26 @@ def verified_glossary_quote(
     return glossary_text(message)
 
 
+def _topic_cache(server: Any, mode: str) -> GlossaryTopics | None:
+    config = server.config
+    if (
+        getattr(server, "_hd2_chat_glossary_topic_config", None) is not config
+        or getattr(server, "_hd2_chat_glossary_topic_mode", None) != mode
+    ):
+        server._hd2_chat_glossary_topic_config = config
+        server._hd2_chat_glossary_topic_mode = mode
+        server._hd2_chat_glossary_topics = (
+            GlossaryTopics()
+            if mode in {"shadow", "on"} and getattr(config, "hd2_chat_topic_memory", False)
+            else None
+        )
+    return server._hd2_chat_glossary_topics
+
+
 def glossary_prompt(server: Any, mode: str, event: dict[str, Any], text: str, quote: str) -> str:
-    if not text:
+    if mode not in {"shadow", "on"} or not text:
         return ""
+    started = time.perf_counter()
     try:
         runtime = getattr(server, "_hd2_chat_glossary_runtime", None)
         if runtime is None:
@@ -94,7 +122,46 @@ def glossary_prompt(server: Any, mode: str, event: dict[str, Any], text: str, qu
         snapshot = runtime.snapshot
         if snapshot is None:
             return ""
-        result = snapshot.resolve(text, quote=VerifiedQuote(quote) if quote else None)
+        evidence = VerifiedQuote(quote) if quote else None
+        result = snapshot.resolve(text, quote=evidence)
+        base_reason = result.reason
+        topics = _topic_cache(server, mode)
+        account = _qq_id(getattr(server.config, "bot_qq", None))
+        sender = _qq_id(event.get("user_id"))
+        if topics is not None and account is not None and sender is not None:
+            key = (account, _conversation_id(event), sender)
+            now = time.monotonic()
+            if result.state == GlossaryState.CONFIRMED:
+                topics.remember(key, tuple(item.entity_id for item in result.confirmed), now)
+            elif result.reason == "game_conflict":
+                topics.discard(key)
+            elif continues_topic(text) and (entity_ids := topics.get(key, now)):
+                if result.candidates:
+                    result = snapshot.resolve(text, quote=evidence, topic_entity_ids=entity_ids)
+                elif (
+                    result.reason == "no_match"
+                    and len(entity_ids) == 1
+                    and is_topic_only_followup(text)
+                    and (candidate := snapshot.topic_candidate(entity_ids[0])) is not None
+                ):
+                    result = replace(
+                        result,
+                        state=GlossaryState.CONFIRMED,
+                        confirmed=(candidate,),
+                        prompt_hint=format_glossary_hint((candidate,)),
+                        reason="topic_memory",
+                    )
+        if mode == "shadow":
+            LOGGER.info(
+                "hd2_glossary_shadow version=%s candidates=%s confirmed=%s "
+                "reason=%s without_memory=%s elapsed_ms=%.3f",
+                snapshot.data_version,
+                tuple(item.entity_id for item in result.candidates),
+                tuple(item.entity_id for item in result.confirmed),
+                result.reason,
+                base_reason,
+                (time.perf_counter() - started) * 1000,
+            )
     except Exception as exc:
         LOGGER.warning("hd2_glossary_unavailable error_type=%s", type(exc).__name__)
         return ""

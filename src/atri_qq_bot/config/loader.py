@@ -355,6 +355,7 @@ def _build_config(root: Path) -> BotConfig:
         llm_agent_protocol_enabled=_env_bool("LLM_AGENT_PROTOCOL_ENABLED", False),
         hd2_natural_language_enabled=_env_bool("HD2_NATURAL_LANGUAGE_ENABLED", True),
         hd2_chat_glossary_mode=glossary_mode,
+        hd2_chat_topic_memory=_env_bool("HD2_CHAT_TOPIC_MEMORY", False),
         hd2_chat_glossary_group_ids=glossary_groups,
         llm_agent_max_steps=max(2, min(10, _env_int("LLM_AGENT_MAX_STEPS", 6))),
         llm_agent_max_tool_calls=max(
