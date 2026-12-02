@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import shlex
 import unicodedata
 from dataclasses import dataclass
 from importlib.resources import files
@@ -18,6 +19,13 @@ CORPUS_FILENAME = "corpus.json"
 _MAX_CORPUS_BYTES = 512 * 1024
 _MAX_SECTIONS = 256
 _MAX_QUERY_CHARS = 160
+_MAX_COMMAND_QUERY_CHARS = 1024
+_GUIDE_USAGE = (
+    '用法：/hd2guide [主题] [--version 版本] [--section "章节"] [--source URL]'
+    '（主题最多 160 字）'
+)
+_OPTION = re.compile(r"(?:^|\s)--")
+_DOTTED_VERSION = re.compile(r"[0-9]+(?:\.[0-9]+)+")
 _PILOT = re.compile(r"[1-9][0-9]{0,19}:(?:group|private):[1-9][0-9]{0,19}")
 _IDENTIFIER = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _CHINESE = re.compile(r"[\u3400-\u9fff]+")
@@ -57,6 +65,28 @@ _FIELDS = {
     "source": 500,
     "text": 2000,
 }
+
+
+def _guide_query(argument: str) -> tuple[str, dict[str, str]]:
+    """Parse explicit filters while preserving the existing plain keyword input."""
+    if not _OPTION.search(argument):
+        return argument, {}
+
+    keywords = []
+    filters = {}
+    tokens = iter(shlex.split(argument))
+    for token in tokens:
+        if not token.startswith("--"):
+            keywords.append(token)
+            continue
+        field = token[2:]
+        if field not in {"version", "section", "source"} or field in filters:
+            raise ValueError("unknown or repeated public guide filter")
+        value = next(tokens, "").strip()
+        if not value or value.startswith("--") or len(value) > _FIELDS[field]:
+            raise ValueError("missing or invalid public guide filter value")
+        filters[field] = value
+    return " ".join(keywords), filters
 
 
 def _section(row: object) -> GuideSection:
@@ -136,11 +166,10 @@ class PublicGuideCorpus:
         ranks: list[tuple[int, GuideSection]] = []
         for row in self._sections:
             record = row.section
-            if any(
-                expected and _normalize(actual) != _normalize(expected)
-                for expected, actual in (
-                    (version, record.version), (section, record.section), (source, record.source)
-                )
+            if (
+                (version and _normalize(version) != _normalize(record.version))
+                or (section and _normalize(section) != _normalize(record.section))
+                or (source and source != record.source)
             ):
                 continue
             weight = 3 * len(terms & row.headings) + len(terms & row.contents)
@@ -209,12 +238,24 @@ class PublicGuideService:
         # Empty means the command was handled without sending a response.
         if f"{account_id}:{session_key}" not in self._pilot:
             return ""
-        query = parts[1].strip() if len(parts) == 2 else ""
-        if not query or len(query) > _MAX_QUERY_CHARS:
-            return "用法：/hd2guide <公开攻略主题>（最多 160 字）"
+        argument = parts[1].strip() if len(parts) == 2 else ""
+        if not argument or len(argument) > _MAX_COMMAND_QUERY_CHARS:
+            return _GUIDE_USAGE
+        try:
+            query, filters = _guide_query(argument)
+        except ValueError:
+            return _GUIDE_USAGE
+        if len(query) > _MAX_QUERY_CHARS or not (query or filters):
+            return _GUIDE_USAGE
         if self._corpus is None:
             return "公开攻略暂不可用。"
-        matches = self._corpus.search(query)
+        if not filters:
+            words = query.rsplit(maxsplit=1)
+            version = _normalize(words[-1])
+            if _DOTTED_VERSION.fullmatch(version) and self._corpus.search("", version=version):
+                filters["version"] = version
+                query = words[0] if len(words) == 2 else ""
+        matches = self._corpus.search(query, **filters)
         if not matches:
             return "公开攻略中没有匹配的章节。"
         return "\n\n".join(
