@@ -5,7 +5,9 @@ from __future__ import annotations
 import asyncio
 import copy
 import hashlib
+import math
 import re
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -63,6 +65,7 @@ from .core.steam_parser import ParsedSteamContent, SteamBlock, parse_steam_conte
 from .renderers.steam_renderer import SteamRenderer
 from .core.text_utils import clean_game_text
 from .clients.translator import TranslationCache, TranslationService
+from .core.fact_query import FactResult, FactStatus
 from .core.war_state import WarState, normalize_faction, planet_index, planet_name
 from .renderers.warfront_renderer import WarfrontRenderer
 from .clients.wiki_client import WikiClient
@@ -1197,7 +1200,7 @@ class HelldiversService:
             return "❌ 卡片渲染不可用（Pillow 未安装）。"
         return [p]
 
-    async def get_arsenal_fact_text(self, query: str) -> str:
+    async def get_arsenal_fact_text(self, query: str, *, exact_id: bool = False) -> str:
         """数据库事实文本（装备 + 敌人），供模型在工具回执中读取。
 
         与 get_arsenal_image 相同的查找与条目选择逻辑（含同步等待、敌人
@@ -1213,10 +1216,16 @@ class HelldiversService:
         except (TypeError, ValueError, OSError, AttributeError) as e:
             logger.warning(f"[HD2] enemies load error: {e}")
 
-        results = self.arsenal_client.search(query)
+        def find_results() -> list[dict[str, Any]]:
+            if exact_id:
+                item = self.arsenal_client.resolve_entity_id(query)
+                return [item] if item is not None else []
+            return self.arsenal_client.search(query)
+
+        results = find_results()
         if not results:
             await self.arsenal_client.wait_for_supplement()
-            results = self.arsenal_client.search(query)
+            results = find_results()
         if not results:
             if (
                 self.arsenal_client._dionatha_task is not None
@@ -2003,6 +2012,36 @@ class HelldiversService:
         )
         p = await self._render_card(card)
         return [p] if p else []
+
+    async def get_cached_warfront_fact(self, faction: str) -> FactResult:
+        """Read the current campaign cache without fetching or creating an image."""
+        norm = normalize_faction(faction)
+        if norm not in {"Terminids", "Automaton", "Illuminate"}:
+            return FactResult(FactStatus.UNRESOLVED, "尚未确认具体的战线。")
+
+        entry = await self.cache.get_entry(self.CACHE_CAMPAIGNS)
+        if entry is None or not isinstance(entry.data, list):
+            return FactResult(FactStatus.UNAVAILABLE, "暂无可用的战线缓存。")
+        fetched_at = entry.updated_at
+        source = "HD2 战役缓存"
+        if not math.isfinite(fetched_at) or fetched_at <= 0:
+            return FactResult(FactStatus.UNAVAILABLE, "战线缓存缺少抓取时间。", source)
+        age = time.time() - fetched_at
+        if not 0 <= age < self.cache.soft_ttl:
+            return FactResult(
+                FactStatus.STALE, "战线缓存已过期或时间异常。", source, fetched_at=fetched_at
+            )
+        if any(
+            not isinstance(row, dict)
+            or not isinstance(row.get("planet"), dict)
+            or not row["planet"]
+            for row in entry.data
+        ):
+            return FactResult(FactStatus.UNAVAILABLE, "战线缓存资料不完整。", source)
+
+        state = WarState(campaigns=entry.data)
+        text = format_warfront_message(norm, state.campaigns_for_faction(norm))
+        return FactResult(FactStatus.OK, text, source, fetched_at=fetched_at)
 
     async def get_warfront_message(self, faction: str) -> str:
         faction = (faction or "").strip()

@@ -1636,6 +1636,18 @@ class ArsenalClient:
         self._merged_items = merged
         self._index = index
 
+    def resolve_entity_id(self, entity_id: str) -> dict[str, Any] | None:
+        """Resolve an ID without accepting an unrelated alias or fuzzy match."""
+        key = entity_id.strip().casefold()
+        if not key:
+            return None
+        matches = []
+        for item in self._index.get(key, ()):
+            ids = (item.get("id"), *(item.get("_search_ids") or ()))
+            if any(str(value or "").casefold() == key for value in ids):
+                matches.append(item)
+        return matches[0] if len(matches) == 1 else None
+
     def aliases_for(self, item_id: str) -> list[str]:
         item_id = str(item_id or "")
         for alias_id in dict.fromkeys(
