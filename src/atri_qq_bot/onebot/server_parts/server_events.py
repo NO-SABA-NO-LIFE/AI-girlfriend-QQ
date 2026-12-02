@@ -8,6 +8,7 @@ import random
 import time
 import uuid
 from dataclasses import replace
+from ipaddress import ip_address
 from typing import Any
 
 from ...application import ConversationTurnRequest
@@ -72,6 +73,19 @@ from .server_connection import _note_hd2_turn_text, _record_hd2_msg_ids
 from .server_delivery import _PartialDelivery, cached_origin_name
 
 LOGGER = logging.getLogger("atri.onebot")
+
+
+def _is_local_onebot_peer(websocket: Any) -> bool:
+    peer = getattr(websocket, "remote_address", None)
+    if not isinstance(peer, tuple) or not peer or not isinstance(peer[0], str):
+        return False
+    try:
+        address = ip_address(peer[0])
+    except ValueError:
+        return False
+    return address.is_loopback or bool(
+        getattr(address, "ipv4_mapped", None) and address.ipv4_mapped.is_loopback
+    )
 
 # 戳一戳动作（指令戳人或被戳回戳）已由系统完成、但配套文字生成超时时，用
 # 这些确定性话术兜底：明确“戳已经成功”，不调用模型、不会再超时，也避免用户
@@ -152,6 +166,32 @@ class OneBotEventMixin:
             event = await self._resolve_group_increase_name(websocket, event)
 
         plain_text = extract_plain_text(event.get("message"))
+
+        guides = getattr(self, "_hd2_public_guides", None)
+        if guides is not None and guides.enabled and event.get("post_type") == "message":
+            sender_id = _as_int(event.get("user_id"))
+            is_verified_message = (
+                event_self_id == self.config.bot_qq
+                and _is_local_onebot_peer(websocket)
+                and self._verified_onebot_accounts.get(websocket) == event_self_id
+                and sender_id is not None
+                and sender_id > 0
+                and sender_id != event_self_id
+                and event.get("message_type") in {"group", "private"}
+                and not (event.get("_atri_poke_event") or event.get("_atri_group_increase_event"))
+            )
+            guide_reply = guides.command_reply(
+                plain_text,
+                account_id=event_self_id if is_verified_message else None,
+                session_key=_conversation_id(event),
+            )
+            if guide_reply is not None:
+                if guide_reply:
+                    await self.send_reply(
+                        websocket, event, [OutgoingMessage("text", guide_reply)],
+                        first_delay=False, group_quote=False,
+                    )
+                return
 
         # Helldivers 指令守卫：命中以 / 开头的情报命令时，直接取情报并发送后
         # return，绕开回复策略与 LLM。因此群里无需 @ 机器人也能触发情报查询。

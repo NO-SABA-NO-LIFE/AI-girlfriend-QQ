@@ -51,6 +51,10 @@ def _coerce(raw: str | None, default: Any) -> Any:
 _SCHEMA: dict[str, tuple[str, Any]] = {
     # —— 总开关 ——
     "enabled": ("HD2_ENABLED", True),
+    # —— 独立只读公共攻略 ——
+    "public_guide_enabled": ("HD2_PUBLIC_GUIDE_ENABLED", False),
+    "public_guide_sessions": ("HD2_PUBLIC_GUIDE_SESSIONS", ""),
+    "public_guide_directory": ("HD2_PUBLIC_GUIDE_DIR", ""),
     # —— 主 API（HD2Client）——
     "api_base": ("HD2_API_BASE", "https://api.helldivers2.dev"),
     "war_id": ("HD2_WAR_ID", 801),
