@@ -41,7 +41,17 @@ def publish(source: Path, directory: Path) -> Path:
             fp.flush()
             os.fchmod(fp.fileno(), 0o644)
             os.fsync(fp.fileno())
-        staged.replace(target)
+        directory_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            staged.replace(target)
+            try:
+                os.fsync(directory_fd)
+            except OSError as exc:
+                raise OSError(
+                    exc.errno, "public guide replaced but directory durability unconfirmed", target,
+                ) from exc
+        finally:
+            os.close(directory_fd)
     finally:
         if staged is not None:
             staged.unlink(missing_ok=True)

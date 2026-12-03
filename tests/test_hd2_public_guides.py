@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import json
 import os
+import stat
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -234,4 +236,43 @@ def test_authorized_publish_validates_before_atomic_replacement(tmp_path, monkey
     with pytest.raises(ValueError):
         public_guide_publish.publish(source, tmp_path)
     assert target.read_bytes() == _payload()
+    assert not list(tmp_path.glob(".guide-*"))
+
+
+@pytest.mark.skipif(not hasattr(os, "O_DIRECTORY"), reason="requires directory file descriptors")
+@pytest.mark.parametrize("fail_directory_sync", [False, True])
+def test_publisher_syncs_parent_after_replacement(tmp_path, monkeypatch, fail_directory_sync):
+    monkeypatch.setattr(public_guide_publish, "_has_publish_role", lambda: True)
+    source, target = tmp_path / "source.json", tmp_path / "corpus.json"
+    payload = _payload()
+    source.write_bytes(payload)
+    target.write_bytes(b"previous snapshot")
+    real_fsync = os.fsync
+    syncs = []
+    directories = []
+
+    def fsync(fd):
+        is_directory = stat.S_ISDIR(os.fstat(fd).st_mode)
+        syncs.append(is_directory)
+        if is_directory:
+            directories.append(fd)
+            assert target.read_bytes() == payload
+            if fail_directory_sync:
+                raise OSError(errno.EIO, "test directory sync failure")
+        else:
+            assert target.read_bytes() == b"previous snapshot"
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    if fail_directory_sync:
+        with pytest.raises(OSError, match="directory durability unconfirmed"):
+            public_guide_publish.publish(source, tmp_path)
+    else:
+        assert public_guide_publish.publish(source, tmp_path) == target
+
+    assert syncs == [False, True]
+    with pytest.raises(OSError) as error:
+        os.fstat(directories[0])
+    assert error.value.errno == errno.EBADF
+    assert target.read_bytes() == payload
     assert not list(tmp_path.glob(".guide-*"))
