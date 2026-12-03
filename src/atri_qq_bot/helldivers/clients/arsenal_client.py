@@ -1657,6 +1657,38 @@ class ArsenalClient:
                 matches.append(item)
         return matches[0] if len(matches) == 1 else None
 
+    def resolve_exact_name(self, query: str) -> dict[str, Any] | None:
+        """Resolve a full official name or reviewed nickname to one item.
+
+        Fact verification receives whatever the model put in the tool
+        argument, which is a human name, not a literal ID. Accept the names
+        the search index already holds (official, alternate, reviewed local
+        nickname) but still require an exact full-string match and a single
+        item, so ambiguous or partial wording keeps the legacy path.
+        """
+        key = normalize_query(query)
+        if not key:
+            return None
+        aliases = getattr(self, "_aliases", {})
+        matches: list[dict[str, Any]] = []
+        seen: set[int] = set()
+        for item in self._index.get(key, ()):
+            if id(item) in seen:
+                continue
+            names = [
+                *(str(item.get(field) or "") for field in ("nameZh", "nameEn", "model")),
+                *(str(name) for name in item.get("alternateNames") or ()),
+            ]
+            item_id = str(item.get("id") or "")
+            for alias_id in dict.fromkeys(
+                (item_id, item_id.removeprefix("dionatha:"), f"dionatha:{item_id}")
+            ):
+                names += aliases.get(alias_id, [])
+            if any(name.strip() and normalize_query(name) == key for name in names):
+                seen.add(id(item))
+                matches.append(item)
+        return matches[0] if len(matches) == 1 else None
+
     def aliases_for(self, item_id: str) -> list[str]:
         item_id = str(item_id or "")
         for alias_id in dict.fromkeys(

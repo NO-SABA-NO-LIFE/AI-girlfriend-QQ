@@ -188,3 +188,28 @@ def test_arsenal_fact_block_falls_back_when_verifier_fails() -> None:
 
     assert "回退用的模糊文本" in block
     assert service.legacy_calls == 1
+
+
+def test_resolve_arsenal_entity_id_falls_back_to_exact_name() -> None:
+    from atri_qq_bot.helldivers.services import HelldiversService
+
+    class _Client:
+        async def ensure_loaded(self) -> None:
+            return None
+
+        def resolve_entity_id(self, query: str):
+            return None
+
+        def resolve_exact_name(self, query: str):
+            if query == "鸟喷":
+                return {"id": "sg-225sp-breaker-spray-pray"}
+            return None
+
+    service = object.__new__(HelldiversService)
+    service.arsenal_client = _Client()
+
+    assert (
+        _run(service.resolve_arsenal_entity_id("鸟喷"))
+        == "sg-225sp-breaker-spray-pray"
+    )
+    assert _run(service.resolve_arsenal_entity_id("查无此物")) is None
