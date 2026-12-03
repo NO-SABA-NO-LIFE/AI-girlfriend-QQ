@@ -18,7 +18,7 @@ from ...group_reply_focus import (  # type: ignore[import-not-found]
     relative_time_label,
 )
 from ...insights import EvaluationSample, context_from_tool_context
-from ...llm_tools.hd2_intent import detect_hd2_command_hint
+from ...llm_tools.hd2_intent import detect_hd2_command_hint, detect_hd2_entity_hint
 from ...memory.image_history import build_image_refs
 from ...message_plan import OutgoingMessage, build_outgoing_messages
 from ...persona.reply_rules import _group_speaker_label
@@ -1059,9 +1059,15 @@ class OneBotEventMixin:
             # 确定性命令提示：用户提到强命令词/缩写时，明确告诉模型对应的规范
             # 命令，提高 NL 召回；只提示不强制，模型仍结合上下文判断是否调用。
             hinted_command = detect_hd2_command_hint(plain_text)
+            hinted_entity = None
+            if hinted_command is None:
+                hinted_entity = detect_hd2_entity_hint(plain_text)
+                if hinted_entity:
+                    hinted_command = "hd2data"
             if hinted_command:
+                mentioned = hinted_entity or hinted_command
                 extra_system = (
-                    f"{extra_system}\n用户提到了“{hinted_command}”，这对应 query_helldivers"
+                    f"{extra_system}\n用户提到了“{mentioned}”，这对应 query_helldivers"
                     f" 工具的 command=\"{hinted_command}\"。若确认是在询问《Helldivers 2》"
                     "情报，请直接调用该工具；与游戏无关则正常对话。"
                 )
