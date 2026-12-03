@@ -27,6 +27,7 @@ from atri_qq_bot.llm_tools.hd2_intent import (
     HD2IntentError,
     build_hd2_slash,
     detect_hd2_command_hint,
+    detect_hd2_entity_hint,
     detect_hd2_redisplay_hint,
     detect_hd2_refresh_hint,
     has_explicit_hd2_freshness,
@@ -129,7 +130,7 @@ def test_detect_hint_maps_chinese_aliases_with_specific_first() -> None:
 def test_detect_hint_maps_weapon_stat_questions_to_hd2data() -> None:
     assert detect_hd2_command_hint("鸟喷的穿甲几级") == "hd2data"
     assert detect_hd2_command_hint("这枪射速和弹匣怎么样") == "hd2data"
-    assert detect_hd2_command_hint("伤害多少") == "hd2data"
+    assert detect_hd2_command_hint("伤害多少") is None
 
 
 def test_detect_hint_returns_none_for_unrelated_text() -> None:
@@ -1122,3 +1123,16 @@ def test_full_server_construction_keeps_hd2_methods(tmp_path: Any) -> None:
     server = OneBotServer(config, AtriReplyEngine(config))
     assert callable(server._hd2_push_sender)
     assert callable(server._hd2_nl_executor)
+
+
+def test_detect_entity_hint_accepts_nickname_code_and_bare_name() -> None:
+    assert detect_hd2_entity_hint("鸟喷的穿甲几级") == "鸟喷"
+    assert detect_hd2_entity_hint("鸟喷伤害多少") == "鸟喷"
+    assert detect_hd2_entity_hint("鸟喷") == "鸟喷"
+    assert detect_hd2_entity_hint("SG-225SP 怎么样") == "SG-225SP"
+
+
+def test_detect_entity_hint_ignores_casual_mentions() -> None:
+    assert detect_hd2_entity_hint("鸟喷真好玩") is None
+    assert detect_hd2_entity_hint("今天天气真好") is None
+    assert detect_hd2_entity_hint("") is None

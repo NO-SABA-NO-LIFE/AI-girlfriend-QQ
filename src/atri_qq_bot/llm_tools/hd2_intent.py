@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from ..helldivers.core.glossary import PLANET_NAMES, normalize_planet_name
 from ..helldivers.core.war_state import FACTION_ALIASES, FACTION_CN
@@ -287,7 +288,6 @@ _HD2_KEYWORD_HINTS: tuple[tuple[str, str], ...] = (
     ("射速", "hd2data"),
     ("弹匣", "hd2data"),
     ("后坐力", "hd2data"),
-    ("伤害", "hd2data"),
     ("银河快报", "银河快报"),
     ("galaxy_news", "银河快报"),
     ("战线", "warfront"),
@@ -387,3 +387,66 @@ def detect_hd2_command_hint(text: str) -> str | None:
         elif keyword in normalized:
             return command
     return None
+
+
+_HD2_ITEM_CODE_RE = re.compile(
+    r"(?<![a-z0-9])(?:sg|ar|arc|rl|td|mg|mgx|las|rs|ac|plas|tx|eat|gl|amw|sh|hd2)"
+    r"[-_ ]?\d{1,4}(?:[-_ ]?[a-z]{1,3})?(?![a-z0-9])",
+    re.IGNORECASE,
+)
+_HD2_QUESTION_HINTS = (
+    "?", "？", "吗", "呢", "多少", "几", "怎么", "咋", "什么", "如何",
+    "哪个", "哪种", "好不好", "行不行", "能不能", "是不是", "有没有",
+    "求", "查", "看看", "评价", "推荐",
+)
+
+
+@lru_cache(maxsize=1)
+def _normalized_local_aliases() -> tuple[tuple[str, str], ...]:
+    """已审核俗称的归一化键，按长度降序，便于优先命中更长、更具体的名字。"""
+    from ..helldivers.clients.arsenal_client import load_local_aliases, normalize_query
+
+    rows = []
+    for names in load_local_aliases().values():
+        for name in names:
+            key = normalize_query(name)
+            if len(key) >= 2:
+                rows.append((key, name))
+    return tuple(sorted(rows, key=lambda row: len(row[0]), reverse=True))
+
+
+def detect_hd2_entity_hint(text: str) -> str | None:
+    """识别已审核俗称或装备型号，返回用户原话里的命中词。
+
+    只用于给模型一个“这句可能是在问某个具体条目”的提示，不直接触发查询。
+    型号短句和疑问/数值问法优先；普通陈述（“鸟喷真好玩”）不命中，避免把
+    闲聊也推去查数据。
+    """
+    raw = str(text or "")
+    normalized = _normalize_hd2_text(raw)
+    if not normalized:
+        return None
+    match = _HD2_ITEM_CODE_RE.search(raw)
+    if match:
+        bare = normalized == _normalize_hd2_text(match.group(0))
+        if bare or len(normalized) <= 24 or _has_question_hint(raw):
+            return match.group(0)
+    from ..helldivers.clients.arsenal_client import normalize_query
+
+    compact = normalize_query(raw)
+    if not compact:
+        return None
+    for key, name in _normalized_local_aliases():
+        if key == compact:
+            return name
+    if not _has_question_hint(raw):
+        return None
+    for key, name in _normalized_local_aliases():
+        if key in compact:
+            return name
+    return None
+
+
+def _has_question_hint(text: str) -> bool:
+    lowered = str(text or "").lower()
+    return any(hint in lowered for hint in _HD2_QUESTION_HINTS)
