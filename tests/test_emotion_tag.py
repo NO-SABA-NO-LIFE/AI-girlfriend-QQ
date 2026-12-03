@@ -439,3 +439,55 @@ def test_pout_tag_accepts_tsundere_denial_phrase(tmp_path) -> None:
     assert manager.validate_emotion_tag(
         "pout", "", "喂！这叫高性能机器人的从容，才不是什么本事！"
     ) == "pout"
+
+
+# --- 技术语境误判：方式副词「怎么」与故障「崩溃」 ---
+
+
+def test_how_to_phrase_is_not_confusion_evidence() -> None:
+    from atri_qq_bot.sticker_parts.core import (
+        DEFAULT_EMOTION_KEYWORDS,
+        collect_emotion_evidence,
+    )
+
+    # 「告诉你怎么做」「该怎么选」里的「怎么」是方式副词，不是困惑。
+    for text in (
+        "既然告诉你怎么做了，还不快去做。",
+        "这个方案应该怎么选？",
+    ):
+        evidence = collect_emotion_evidence(text, DEFAULT_EMOTION_KEYWORDS)
+        assert evidence["confused"]["strong"] == 0, text
+
+    # 真正的疑惑句式仍然要能命中。
+    evidence = collect_emotion_evidence("这是怎么回事？", DEFAULT_EMOTION_KEYWORDS)
+    assert evidence["confused"]["strong"] >= 1
+
+
+def test_process_crash_is_not_comfort_evidence() -> None:
+    from atri_qq_bot.sticker_parts.core import (
+        DEFAULT_EMOTION_KEYWORDS,
+        collect_emotion_evidence,
+    )
+
+    # 进程/游戏崩溃说的是故障，不是她的情绪崩溃。
+    for text in (
+        "游戏进程崩溃了，重启试试。",
+        "服务器崩溃以后会自动拉起。",
+    ):
+        evidence = collect_emotion_evidence(text, DEFAULT_EMOTION_KEYWORDS)
+        assert evidence["comfort"]["strong"] == 0, text
+
+    # 情绪崩溃仍然保留。
+    evidence = collect_emotion_evidence("我真的要崩溃了。", DEFAULT_EMOTION_KEYWORDS)
+    assert evidence["comfort"]["strong"] >= 1
+
+
+def test_pout_survives_technical_sentence(tmp_path) -> None:
+    manager = _manager(tmp_path)
+
+    assert manager.validate_emotion_tag(
+        "pout", "", "而且本机哪有半夜随便崩溃，那最多也就是重启一下。"
+    ) == "pout"
+    assert manager.validate_emotion_tag(
+        "teasing", "", "看来是进程卡死没退干净呢，还不快去任务管理器看看。"
+    ) == "teasing"
