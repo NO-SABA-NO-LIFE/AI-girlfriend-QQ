@@ -58,10 +58,13 @@ def test_valid_change_is_persisted(isolated_env) -> None:
 
 
 def test_main_returns_nonzero_when_config_fails(monkeypatch) -> None:
-    monkeypatch.setattr(
-        main_module, "load_config", mock.Mock(side_effect=ValueError("bad"))
-    )
+    monkeypatch.setattr(main_module, "_acquire_bot_mutex", lambda: True)
+    # Keep process-wide logger configuration out of this config-failure test.
+    monkeypatch.setattr(main_module, "configure_project_logging", lambda: None)
+    load_config = mock.Mock(side_effect=ValueError("bad"))
+    monkeypatch.setattr(main_module, "load_config", load_config)
     assert main_module.main() == 1
+    load_config.assert_called_once_with()
 
 
 class _ConfigHandler(HandlerConfigMixin):
