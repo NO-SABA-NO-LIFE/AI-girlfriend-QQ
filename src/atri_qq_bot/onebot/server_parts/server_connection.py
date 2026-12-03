@@ -6,6 +6,7 @@ import json
 import logging
 import time
 from collections import deque
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from weakref import WeakValueDictionary
@@ -24,6 +25,15 @@ from ...group_reply_focus import GroupReplyFocusStore
 # 因此在这里导入不会形成循环依赖。
 from ...helldivers.bridge import HelldiversBridge
 from ...helldivers.config import HelldiversConfig
+from ...helldivers.core.fact_query import (
+    FactKind,
+    FactRequest,
+    FactResult,
+    FactStatus,
+    RecognitionState,
+    TurnIntent,
+    verify_text_fact,
+)
 from ...helldivers.core.public_guides import PublicGuideService
 from ...insights import InsightsRuntime
 from ...message_plan import outgoing_to_onebot_message, outgoing_to_segments
@@ -196,6 +206,117 @@ def _hd2_intel_still_usable(messages: Any) -> bool:
     return True
 
 
+_HD2_FACT_VERIFY_BUDGET_SECONDS = 5.0
+_HD2_ARSENAL_FACT_HEADER = (
+    "\n本条目真实数据如下（据此回答与追问，不要编造未列出的数值）。"
+    "判断适合打哪个阵营/战线时，用穿甲等级对照敌人护甲等级、"
+    "用伤害类型对照阵营特点（高穿甲对高护甲目标，范围/持续伤害对集群血肉目标），"
+    "结论必须能被这些数据支撑；措辞可以带你的语气，但数值和结论不许编：\n"
+)
+
+
+def _fact_source_note(result: FactResult) -> str:
+    """把数据来源、目录版本和缓存/抓取时间拼成一行回执。
+
+    模型看不到本地目录，只能靠这行如实说明数据新鲜度；没有来源信息时
+    返回空串，不硬凑“资料来源”。
+    """
+    parts: list[str] = []
+    if result.source:
+        parts.append(result.source)
+    for snapshot in result.source_snapshots:
+        label = snapshot.source
+        if snapshot.catalog_version:
+            label += f" 版本 {snapshot.catalog_version}"
+        if snapshot.cache_saved_at:
+            label += (
+                "，本地缓存于 "
+                + datetime.fromtimestamp(
+                    snapshot.cache_saved_at, timezone.utc
+                ).strftime("%Y-%m-%d %H:%M UTC")
+            )
+        parts.append(label)
+    if result.fetched_at:
+        parts.append(
+            "抓取于 "
+            + datetime.fromtimestamp(result.fetched_at, timezone.utc).strftime(
+                "%Y-%m-%d %H:%M UTC"
+            )
+        )
+    unique = tuple(dict.fromkeys(parts))
+    if not unique:
+        return ""
+    return "\n资料来源：" + "；".join(unique) + "。"
+
+
+async def _hd2_verified_arsenal_text(owner: Any, argument: str) -> str:
+    """B 线接线：开关打开时用 ``verify_text_fact`` 取带来源的精确条目事实。
+
+    只对能解析出唯一规范 ID 的查询生效；开关关闭、解析不到、超时或查证
+    失败都返回空串，由调用方回退到原有模糊文本检索，线上行为不变。
+    """
+    config = getattr(owner, "config", None)
+    if config is None or not getattr(config, "hd2_text_fact_enabled", False):
+        return ""
+    helldivers = getattr(owner, "helldivers", None)
+    service = getattr(helldivers, "service", None)
+    resolver = getattr(service, "resolve_arsenal_entity_id", None)
+    if service is None or resolver is None:
+        return ""
+    try:
+        entity_id = await resolver(argument)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("[HD2] arsenal entity resolve failed: %s", exc)
+        return ""
+    if not entity_id:
+        return ""
+    request = FactRequest(
+        TurnIntent.FACT,
+        RecognitionState.CONFIRMED,
+        FactKind.ARSENAL,
+        entity_id,
+    )
+    deadline = asyncio.get_running_loop().time() + _HD2_FACT_VERIFY_BUDGET_SECONDS
+    try:
+        result = await verify_text_fact(
+            config, service, request, hd2_nl_allowed=True, deadline=deadline
+        )
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("[HD2] text fact verification failed: %s", exc)
+        return ""
+    if result.status is not FactStatus.OK or not result.text:
+        return ""
+    return result.text + _fact_source_note(result)
+
+
+async def _hd2_verified_warfront_text(owner: Any, faction: str) -> str:
+    """B 线接线：战线也走同一套查证，只读缓存、过期就拒答。"""
+    config = getattr(owner, "config", None)
+    if config is None or not getattr(config, "hd2_text_fact_enabled", False):
+        return ""
+    helldivers = getattr(owner, "helldivers", None)
+    service = getattr(helldivers, "service", None)
+    if service is None:
+        return ""
+    request = FactRequest(
+        TurnIntent.FACT,
+        RecognitionState.CONFIRMED,
+        FactKind.WARFRONT,
+        faction,
+    )
+    deadline = asyncio.get_running_loop().time() + _HD2_FACT_VERIFY_BUDGET_SECONDS
+    try:
+        result = await verify_text_fact(
+            config, service, request, hd2_nl_allowed=True, deadline=deadline
+        )
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("[HD2] warfront fact verification failed: %s", exc)
+        return ""
+    if result.status is not FactStatus.OK or not result.text:
+        return ""
+    return result.text + _fact_source_note(result)
+
+
 async def _hd2_arsenal_fact_block(
     owner: Any, command: str, argument: str
 ) -> str:
@@ -207,6 +328,9 @@ async def _hd2_arsenal_fact_block(
     """
     if command != "hd2data" or not str(argument or "").strip():
         return ""
+    verified = await _hd2_verified_arsenal_text(owner, argument)
+    if verified:
+        return _HD2_ARSENAL_FACT_HEADER + verified
     helldivers = getattr(owner, "helldivers", None)
     svc = getattr(helldivers, "service", None)
     if svc is None:
@@ -218,13 +342,8 @@ async def _hd2_arsenal_fact_block(
         return ""
     if not fact_text:
         return ""
-    return (
-        "\n本条目真实数据如下（据此回答与追问，不要编造未列出的数值）。"
-        "判断适合打哪个阵营/战线时，用穿甲等级对照敌人护甲等级、"
-        "用伤害类型对照阵营特点（高穿甲对高护甲目标，范围/持续伤害对集群血肉目标），"
-        "结论必须能被这些数据支撑；措辞可以带你的语气，但数值和结论不许编：\n"
-        + fact_text
-    )
+    return _HD2_ARSENAL_FACT_HEADER + fact_text
+
 
 # 账号切换时要整体替换的 server 属性。**每一项都必须换成新值或 None**，
 # 绝不能保留上一个账号的对象——那会把 A 账号的数据写进 B 账号的库。
@@ -330,12 +449,41 @@ async def _hd2_internal_fact(
     用模块函数而非实例方法：单元测试用 SimpleNamespace 作 self 替身。
     配装/对比时模型用它连续核验真实条目；查不到的条目给出明确回执，
     防止模型把不存在的装备写进推荐。
+
+    开了 ``HD2_TEXT_FACT_ENABLED`` 后，hd2data 和 warfront 都先走
+    ``verify_text_fact``：精确 ID、带来源，战线只读缓存且过期拒答。
     """
+    config = getattr(owner, "config", None)
+    fact_verify_on = bool(getattr(config, "hd2_text_fact_enabled", False))
+    if command == "warfront":
+        if not fact_verify_on:
+            return (
+                "internal=true 仅支持 hd2data 的文本事实查证；"
+                "该情报命令请用 internal=false 正常调用。"
+            )
+        verified = await _hd2_verified_warfront_text(owner, argument)
+        if verified:
+            return (
+                "静默查证战线事实如下，本轮不会给用户发任何图；"
+                "只能基于这份缓存回答，不要补造未列出的数值：\n" + verified
+            )
+        return (
+            "战线缓存暂不可用或已过期，本轮不要报具体战线数值，"
+            "可以建议用户稍后再查。"
+        )
     if command != "hd2data":
         return (
             "internal=true 仅支持 hd2data 的文本事实查证；"
             "该情报命令请用 internal=false 正常调用。"
         )
+    if fact_verify_on:
+        verified = await _hd2_verified_arsenal_text(owner, argument)
+        if verified:
+            return (
+                "静默查证文本事实如下，本轮不会给用户发任何图，可继续查下一个条目；"
+                "只能基于这些真实条目推荐，名称用其中的官方名/玩家俗称：\n"
+                + verified
+            )
     helldivers = getattr(owner, "helldivers", None)
     svc = getattr(helldivers, "service", None)
     if svc is None:

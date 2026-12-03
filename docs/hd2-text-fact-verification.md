@@ -1,7 +1,16 @@
 # HD2 Phase 2 text fact verification
 
-`HD2_TEXT_FACT_ENABLED` defaults to false. This branch provides an internal
-verification API. The OneBot reply flow and the model's tool registry do not call it.
+`HD2_TEXT_FACT_ENABLED` defaults to false. This branch provides the internal
+verification API and, since the wiring change, the OneBot tool receipts call it.
+
+Wiring: with the switch on, `query_helldivers` receipts take the verified path.
+The `hd2data` fact block and the silent `internal=true` lookup first resolve the
+argument to a unique canonical entity ID and call `verify_text_fact()`; the
+receipt then carries the text plus its provenance (source, catalog version,
+cache/fetch time in UTC). `internal=true` also accepts `warfront` and reads the
+campaign cache through the same API, refusing stale snapshots. When the switch
+is off, the ID cannot be resolved, or verification fails, the receipt falls back
+to the original fuzzy text lookup, so reply behaviour is unchanged.
 
 Pass `verify_text_fact()` a trusted turn classification, separate glossary
 recognition status, a canonical entity ID or normalized faction, the existing
