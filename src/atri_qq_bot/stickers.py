@@ -42,6 +42,8 @@ DEFAULT_QQ_FACE_IDS = _sticker_core.DEFAULT_QQ_FACE_IDS
 # 这些情绪会显著改变表情的观感（开心、生气、难过、亲密、得意等）。
 # 模型自报标签只有在回复正文里找到对应情绪词时才采信；否则一律降回
 # neutral，宁可不发表情，也不让中性文本配上强烈情绪图。
+# pout 不在此列：她的傲娇短句（「哼」「喂！」）本来就没有固定词表，
+# 硬要求自证只会让所有 pout 标签被拒，按弱标签处理即可。
 STRONG_SELF_EVIDENCE_TAGS = frozenset(
     {
         "happy",
@@ -52,7 +54,6 @@ STRONG_SELF_EVIDENCE_TAGS = frozenset(
         "affection",
         "shy",
         "miss",
-        "pout",
         "surprised",
     }
 )
