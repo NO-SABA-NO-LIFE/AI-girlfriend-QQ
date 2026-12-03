@@ -431,3 +431,29 @@ def test_shared_enemy_nickname_prefers_reviewed_unit() -> None:
     assert client.search("指挥官")[0]["id"] == "enemy:alpha commander"
     assert client.search("牛牛")[0]["id"] == "enemy:charger behemoth"
     assert client.search("双足")[0]["id"] == "enemy:reinforced scout strider"
+
+
+def test_resolve_exact_name_accepts_names_but_rejects_ambiguity() -> None:
+    from atri_qq_bot.helldivers.clients.arsenal_client import normalize_query
+
+    client = object.__new__(ArsenalClient)
+    item = {
+        "id": "sg-225sp-breaker-spray-pray",
+        "nameZh": "SG-225SP 千发百中“破裂者”",
+        "nameEn": "SG-225SP Breaker Spray&Pray",
+        "alternateNames": ["Breaker Spray&Pray"],
+    }
+    other = {"id": "sg-225ie-breaker-incendiary", "nameZh": "SG-225IE 高燃破裂者"}
+    client._aliases = {"sg-225sp-breaker-spray-pray": ["鸟喷"]}
+    client._index = {
+        normalize_query("SG-225SP 千发百中“破裂者”"): [item],
+        normalize_query("Breaker Spray&Pray"): [item],
+        normalize_query("鸟喷"): [item],
+        normalize_query("破裂者"): [item, other],
+    }
+
+    assert client.resolve_exact_name("鸟喷") is item
+    assert client.resolve_exact_name("SG-225SP 千发百中“破裂者”") is item
+    assert client.resolve_exact_name("breaker spray&pray") is item
+    assert client.resolve_exact_name("破裂者") is None
+    assert client.resolve_exact_name("鸟喷走东线") is None

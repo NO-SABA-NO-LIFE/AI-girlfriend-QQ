@@ -1232,13 +1232,16 @@ class HelldiversService:
     async def resolve_arsenal_entity_id(self, query: str) -> str | None:
         """把查询解析成唯一规范条目 ID；歧义或未命中时返回 None。
 
-        只做精确 ID/本地检索名匹配，不走模糊检索：调用方据此决定是否交给
-        ``verify_text_fact``，解析不出来就保持原有模糊文本路径。
+        先按字面 ID 解析，再按官方名/别名/已审核俗称做整串精确匹配，不走
+        模糊检索：调用方据此决定是否交给 ``verify_text_fact``，解析不出来
+        就保持原有模糊文本路径。
         """
         if self.arsenal_client is None:
             return None
         await self.arsenal_client.ensure_loaded()
         item = self.arsenal_client.resolve_entity_id(query)
+        if item is None:
+            item = self.arsenal_client.resolve_exact_name(query)
         if item is None:
             return None
         entity_id = str(item.get("id") or "").strip()
