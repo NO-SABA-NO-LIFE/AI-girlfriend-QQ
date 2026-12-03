@@ -126,6 +126,12 @@ def test_detect_hint_maps_chinese_aliases_with_specific_first() -> None:
     assert detect_hd2_command_hint("军需簿里有啥") == "hd2data"
 
 
+def test_detect_hint_maps_weapon_stat_questions_to_hd2data() -> None:
+    assert detect_hd2_command_hint("鸟喷的穿甲几级") == "hd2data"
+    assert detect_hd2_command_hint("这枪射速和弹匣怎么样") == "hd2data"
+    assert detect_hd2_command_hint("伤害多少") == "hd2data"
+
+
 def test_detect_hint_returns_none_for_unrelated_text() -> None:
     assert detect_hd2_command_hint("今天天气真好") is None
     assert detect_hd2_command_hint("") is None

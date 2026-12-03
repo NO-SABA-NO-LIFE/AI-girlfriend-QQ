@@ -286,6 +286,9 @@ async def _hd2_verified_arsenal_text(owner: Any, argument: str) -> str:
         return ""
     if result.status is not FactStatus.OK or not result.text:
         return ""
+    LOGGER.info(
+        "[HD2] text fact verified: id=%s source=%s", entity_id, result.source
+    )
     return result.text + _fact_source_note(result)
 
 
@@ -314,6 +317,7 @@ async def _hd2_verified_warfront_text(owner: Any, faction: str) -> str:
         return ""
     if result.status is not FactStatus.OK or not result.text:
         return ""
+    LOGGER.info("[HD2] warfront fact verified: faction=%s", faction)
     return result.text + _fact_source_note(result)
 
 
@@ -672,6 +676,12 @@ class OneBotConnectionMixin:
         ``internal=True`` 时进入静默内部查证：只返回文本事实，不渲染情报图、
         不写待发队列，专供配装/对比时连续核验真实条目。
         """
+        LOGGER.info(
+            "[HD2] nl tool command=%s argument=%s internal=%s",
+            command,
+            argument,
+            internal,
+        )
         if internal:
             return await _hd2_internal_fact(self, command, argument)
         from ...llm_tools.hd2_intent import (
