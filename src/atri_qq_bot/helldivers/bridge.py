@@ -408,6 +408,7 @@ class HelldiversBridge:
             wiki_client=wiki_client,
             wiki_zh_client=wiki_zh_client,
             enable_wiki=enable_wiki,
+            skip_removed_wiki_aliases=cfg.get("skip_removed_wiki_aliases", False),
             translate_wiki=cfg.get("translate_wiki", True),
             map_renderer=map_renderer,
             enable_map=cfg.get("enable_map", True),
