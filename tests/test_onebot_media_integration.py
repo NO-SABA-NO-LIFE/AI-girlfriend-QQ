@@ -916,7 +916,7 @@ def test_chat_glossary_uses_only_current_segments_and_verified_quote(
             confirmed=(), injected=(), reason="test_fixture", state="confirmed",
         )
 
-    server._hd2_chat_glossary_runtime = SimpleNamespace(snapshot=SimpleNamespace(
+    server._hd2_chat_glossary_runtime = SimpleNamespace(get_snapshot=lambda: SimpleNamespace(
         resolve=resolve, data_version="fixture",
     ))
 

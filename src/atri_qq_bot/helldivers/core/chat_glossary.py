@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import re
+import time
 from dataclasses import dataclass
 from enum import StrEnum
 from threading import Lock
@@ -19,6 +21,8 @@ from .glossary_assets import (
 _MAX_INPUT = 4_096
 _MAX_HINT_ITEMS = 3
 _MAX_HINT_CHARS = 300
+_LOAD_RETRY_SECONDS = 30
+_LOGGER = logging.getLogger("atri.onebot.glossary")
 _ASCII_TOKEN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _CLAUSE_SEPARATOR = re.compile(r"([,;.!?。\n\r]+)")
 _AFTER_CLAUSE_START = r"(?:^|[,;.!?。\n\r])\s*"
@@ -493,12 +497,27 @@ class GlossaryRuntime:
     def __init__(self) -> None:
         self.snapshot: GlossarySnapshot | None = None
         self._refresh_lock = Lock()
+        self._retry_at = float("-inf")
+
+    def get_snapshot(self) -> GlossarySnapshot | None:
+        snapshot = self.snapshot
+        if snapshot is not None:
+            return snapshot
+        with self._refresh_lock:
+            if self.snapshot is None and time.monotonic() >= self._retry_at:
+                self._refresh_locked()
+            return self.snapshot
 
     def refresh(self) -> bool:
         with self._refresh_lock:
-            try:
-                snapshot = GlossarySnapshot.load()
-            except (ValueError, OSError):
-                return False
-            self.snapshot = snapshot
-            return True
+            return self._refresh_locked()
+
+    def _refresh_locked(self) -> bool:
+        try:
+            snapshot = GlossarySnapshot.load()
+        except (ValueError, OSError) as exc:
+            self._retry_at = time.monotonic() + _LOAD_RETRY_SECONDS
+            _LOGGER.warning("hd2_glossary_load_failed error_type=%s", type(exc).__name__)
+            return False
+        self.snapshot = snapshot
+        return True
