@@ -1527,15 +1527,17 @@ class ArsenalClient:
             return parts
 
     async def load_cached(self) -> None:
-        """Load diagnostics from disk without making network requests."""
-        async with self._lock:
+        """Load missing catalog data from disk without making network requests."""
+        if not self._items:
             path = self._primary_cache_path()
-            if not self._items and path.is_file():
-                self._load_from(path, self.cache_dir / "aliases.json")
-                self._loaded_at = path.stat().st_mtime
-        async with self._dionatha_lock:
-            if not self._dionatha_disk_checked:
-                await self._try_load_dionatha_disk()
+            if path.is_file():
+                async with self._lock:
+                    if not self._items and self._load_from(path, self.cache_dir / "aliases.json"):
+                        self._loaded_at = path.stat().st_mtime
+        if not self._dionatha_disk_checked:
+            async with self._dionatha_lock:
+                if not self._dionatha_disk_checked:
+                    await self._try_load_dionatha_disk()
 
     async def refresh_all(self) -> list[str]:
         """Coalesce concurrent administrator refreshes into one shared operation."""
