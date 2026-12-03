@@ -24,6 +24,7 @@ from ...group_reply_focus import GroupReplyFocusStore
 # 因此在这里导入不会形成循环依赖。
 from ...helldivers.bridge import HelldiversBridge
 from ...helldivers.config import HelldiversConfig
+from ...helldivers.core.public_guides import PublicGuideService
 from ...insights import InsightsRuntime
 from ...message_plan import outgoing_to_onebot_message, outgoing_to_segments
 from ...music import SingingConversationController
@@ -452,6 +453,7 @@ class OneBotConnectionMixin:
         self.helldivers = HelldiversBridge(
             HelldiversConfig.from_env(DATA_DIR / "helldivers")
         )
+        self._hd2_public_guides = PublicGuideService.from_config(self.helldivers.config)
         # 注入主动推送能力：订阅的新闻/快报由 bridge 回调本方法，再经当前
         # NapCat 连接发出去。这样 helldivers 包无需知道 OneBot 的存在。
         self.helldivers.set_push_sender(self._hd2_push_sender)
