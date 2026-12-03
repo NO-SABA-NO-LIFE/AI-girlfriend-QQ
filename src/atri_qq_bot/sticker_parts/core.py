@@ -15,6 +15,15 @@ NEGATION_WINDOW = 3
 # Keywords shorter than two characters (punctuation, single digits/hanzi) are
 # weak evidence: they can support a strong match but never decide an emotion.
 STRONG_KEYWORD_MIN_LEN = 2
+# 「崩溃」在技术语境里指进程/游戏挂掉，不是情绪崩溃：往前看这么多字符，
+# 命中技术名词就不算 comfort 证据。
+TECHNICAL_NOUNS = (
+    "进程", "程序", "游戏", "服务", "服务器", "系统", "机器", "本机",
+    "客户端", "驱动", "脚本", "浏览器", "窗口", "网页", "存档", "插件",
+    "后台", "日志", "端口", "内存", "显卡", "模组", "mod", "MOD",
+)
+TECHNICAL_WINDOW = 10
+TECHNICAL_GUARD_KEYWORDS = frozenset({"崩溃"})
 
 
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
@@ -93,7 +102,9 @@ DEFAULT_EMOTION_KEYWORDS = {
     # 「高性能」「亚托莉」是她的自称口头禅与名字，不是自豪证据：几乎每句
     # 自我介绍都会命中，反而把 teasing/pout 等标签全部否决掉。
     "proud": ("夸我", "厉害吧", "做到啦", "启动成功", "主人真厉害"),
-    "confused": ("怎么", "为什么", "不懂", "错了", "答非所问", "？", "?", "抽象", "逆天", "离谱", "6"),
+    # 光秃秃的「怎么」多是「告诉你怎么做」「该怎么选」这类方式副词，不是
+    # 困惑证据；只保留真正的疑惑句式。
+    "confused": ("为什么", "怎么回事", "怎么了", "怎么会", "怎么办", "怎么突然", "不懂", "错了", "答非所问", "？", "?", "抽象", "逆天", "离谱", "6"),
     "speechless": ("无语", "嫌弃", "不想理", "沉默", "呆住", "呆滞", "冷漠", "麻了", "没眼看", "看你一眼", "我看你一眼"),
     "surprised": ("真的假的", "震惊", "惊了", "啊这", "不会吧", "这么突然"),
     "awkward": ("尴尬", "社死", "汗流浃背", "绷不住了", "难绷", "救命"),
@@ -216,6 +227,12 @@ def _is_negated(text: str, start: int) -> bool:
     return any(marker in prefix for marker in NEGATION_MARKERS)
 
 
+def _is_technical_usage(text: str, start: int) -> bool:
+    """「进程崩溃」「游戏崩溃」说的是故障，不是她的情绪。"""
+    prefix = text[max(0, start - TECHNICAL_WINDOW):start]
+    return any(noun in prefix for noun in TECHNICAL_NOUNS)
+
+
 def collect_emotion_evidence(
     text: str,
     emotion_keywords: dict[str, tuple[str, ...]],
@@ -241,6 +258,11 @@ def collect_emotion_evidence(
                 continue
             for match in re.finditer(re.escape(keyword), text):
                 if _is_negated(text, match.start()):
+                    continue
+                if (
+                    keyword in TECHNICAL_GUARD_KEYWORDS
+                    and _is_technical_usage(text, match.start())
+                ):
                     continue
                 kind = "strong" if len(keyword) >= STRONG_KEYWORD_MIN_LEN else "weak"
                 bucket[kind] += 1
