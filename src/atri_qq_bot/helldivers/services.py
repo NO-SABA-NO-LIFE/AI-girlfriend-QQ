@@ -1328,6 +1328,15 @@ class HelldiversService:
         if not removed_ids:
             return await self._wiki_alias_candidates(query), True
 
+        # A valid same-name entry may exist only on disk after a restart.
+        # Check that cache before expanding IDs or deciding to allow Wiki.
+        load_cached = getattr(self.arsenal_client, "load_cached", None)
+        if callable(load_cached):
+            try:
+                await asyncio.wait_for(load_cached(), timeout=3.0)
+            except (OSError, RecursionError) as exc:
+                logger.debug(f"[HD2] wiki alias cache load skipped: {type(exc).__name__}")
+
         expand = getattr(self.arsenal_client, "expand_merged_identity_ids", None)
         if callable(expand):
             removed_ids = expand(removed_ids)
@@ -1349,6 +1358,7 @@ class HelldiversService:
         The catalog is loaded once on the first wiki query, with a short 3s cap
         so a missing snapshot never turns a wiki request into a long download.
         Known local nicknames may also trigger the separate enemy snapshot.
+        Queries with a withdrawal use only the already loaded catalog.
         """
         client = getattr(self, "arsenal_client", None)
         if client is None:
@@ -1356,7 +1366,7 @@ class HelldiversService:
         try:
             checker = getattr(client, "has_local_alias", None)
             is_local = bool(checker(query)) if callable(checker) else False
-            if not bool(getattr(client, "available", False)):
+            if not removed_ids and not bool(getattr(client, "available", False)):
                 loader = getattr(client, "ensure_loaded", None)
                 if not callable(loader):
                     return []
@@ -1366,7 +1376,7 @@ class HelldiversService:
                 return []
             kwargs = {"removed_ids": removed_ids} if removed_ids else {}
             item = resolver(query, **kwargs)
-            if item is None and is_local:
+            if not removed_ids and item is None and is_local:
                 # 敌人别名单独维护在 enemies 快照里；仅对本地的已知俗称补一次加载。
                 enemies_loader = getattr(client, "ensure_enemies", None)
                 if callable(enemies_loader):

@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -114,9 +115,9 @@ def _run(coro: Any) -> str:
 
 
 def _merged_alias_arsenal(
-    *additional_items: dict[str, Any], name: str = "高燃破裂者",
+    tmp_path: Path, *additional_items: dict[str, Any], name: str = "高燃破裂者",
 ) -> ArsenalClient:
-    arsenal = object.__new__(ArsenalClient)
+    arsenal = ArsenalClient(tmp_path)
     arsenal._items = [
         {
             "id": "primary-breaker",
@@ -355,7 +356,7 @@ def test_removed_bare_alias_avoids_catalog_wiki_and_screenshot(
     en.find_page = AsyncMock(return_value=None)
     zh.find_page = AsyncMock(return_value=None)
     if merged_catalog:
-        arsenal = _merged_alias_arsenal()
+        arsenal = _merged_alias_arsenal(tmp_path)
         arsenal.ensure_loaded = AsyncMock()
         # Alternate source ID and an explicit entry keyed by its primary ID
         # cannot restore the withdrawn nickname on the merged entity.
@@ -402,15 +403,17 @@ def test_guard_preserves_ordinary_lookup(enabled: bool, query: str) -> None:
 
 
 @pytest.mark.parametrize("merged_catalog", [False, True])
-def test_guard_preserves_same_alias_on_another_cached_item(merged_catalog: bool) -> None:
+def test_guard_preserves_same_alias_on_another_cached_item(
+    tmp_path: Path, merged_catalog: bool,
+) -> None:
     zh = FakeWiki(direct=_page("另一装备", "正确的装备正文"))
     svc = _make_service(wiki_client=FakeWiki(), wiki_zh_client=zh)
     svc.skip_removed_wiki_aliases = True
     replacement = {"id": "new-item", "nameZh": "另一装备", "alternateNames": ["火连喷"]}
     if merged_catalog:
-        arsenal = _merged_alias_arsenal(replacement)
+        arsenal = _merged_alias_arsenal(tmp_path, replacement)
     else:
-        arsenal = object.__new__(ArsenalClient)
+        arsenal = ArsenalClient(tmp_path)
         old = {"id": "dionatha:sg-225ie-breaker-incendiary", "nameZh": "高燃破裂者"}
         arsenal._index = {"火连喷": [old, replacement]}
         arsenal._items = [old, replacement]
@@ -445,16 +448,61 @@ def test_guard_preserves_known_canonical_name(monkeypatch: pytest.MonkeyPatch) -
     assert zh.page_calls == ["火连喷"]
 
 
-def test_guard_preserves_exact_formal_name_on_the_merged_entity() -> None:
+def test_guard_preserves_exact_formal_name_on_the_merged_entity(tmp_path: Path) -> None:
     zh = FakeWiki(direct=_page("火连喷", "同名正式词条"))
     svc = _make_service(
         wiki_client=FakeWiki(), wiki_zh_client=zh,
-        arsenal_client=_merged_alias_arsenal(name="火连喷"),
+        arsenal_client=_merged_alias_arsenal(tmp_path, name="火连喷"),
     )
     svc.skip_removed_wiki_aliases = True
 
     assert "同名正式词条" in _run(svc.get_wiki_message("火连喷"))
     assert zh.page_calls == ["火连喷"]
+
+
+@pytest.mark.parametrize("screenshot", [False, True])
+@pytest.mark.parametrize("canonical_name", ["火连喷", "高燃破裂者"])
+def test_guard_checks_cold_disk_catalog_without_catalog_download(
+    tmp_path: Path, screenshot: bool, canonical_name: str,
+) -> None:
+    (tmp_path / "primary_snapshot.json").write_text(json.dumps({
+        "catalog": {"items": [{
+            "id": "sg-225ie-breaker-incendiary",
+            "nameZh": canonical_name,
+            "alternateNames": ["火连喷"],
+        }]},
+        "aliases": {"entries": []},
+    }), encoding="utf-8")
+    arsenal = ArsenalClient(tmp_path)
+    arsenal.ensure_loaded = AsyncMock(side_effect=AssertionError("unexpected catalog download"))
+    arsenal.ensure_enemies = AsyncMock(side_effect=AssertionError("unexpected enemy download"))
+    zh = FakeWiki(direct=_page("火连喷", "同名正式词条"))
+    zh.base_url = zh.base
+    zh.find_page = AsyncMock(return_value={"title": "火连喷"})
+    zh.get_page_markup = AsyncMock(return_value={"text": "<p>同名正式词条</p>"})
+    svc = _make_service(wiki_client=FakeWiki(), wiki_zh_client=zh, arsenal_client=arsenal)
+    svc.skip_removed_wiki_aliases = True
+    assert not arsenal.available
+
+    if screenshot:
+        html = _run(svc.build_wiki_page_html("火连喷"))
+        if canonical_name == "火连喷":
+            assert html and "同名正式词条" in html
+            zh.find_page.assert_awaited_once_with("火连喷")
+        else:
+            assert html is None
+            zh.find_page.assert_not_awaited()
+    else:
+        message = _run(svc.get_wiki_message("火连喷"))
+        if canonical_name == "火连喷":
+            assert "同名正式词条" in message
+            assert zh.page_calls == ["火连喷"]
+        else:
+            assert "未找到相关词条" in message
+            assert zh.page_calls == []
+        assert zh.search_calls == []
+    arsenal.ensure_loaded.assert_not_awaited()
+    arsenal.ensure_enemies.assert_not_awaited()
 
 
 def test_guard_respects_removal_table_updates(monkeypatch: pytest.MonkeyPatch) -> None:
