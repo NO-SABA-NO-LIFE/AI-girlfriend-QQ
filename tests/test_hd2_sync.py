@@ -218,3 +218,20 @@ def test_merge_equipment_ambiguous_identity_stays_separate():
     # Two supplement candidates for one key -> no confident merge, all kept.
     assert len(merged) == 3
     assert "_source" not in merged[0]
+
+
+def test_merge_equipment_search_ids_come_only_from_confirmed_matches():
+    primary = [
+        {"id": "main", "productKind": "weapons", "slug": "shared", "_search_ids": ["other"]},
+        {"id": "separate", "productKind": "weapons", "slug": "separate", "_search_ids": ["other"]},
+    ]
+    supplement = [
+        {"id": "dionatha:shared", "productKind": "weapons", "slug": "shared"},
+        {"id": "dionatha:standalone", "productKind": "weapons", "slug": "standalone", "_search_ids": ["other"]},
+    ]
+
+    merged, primary_only, supplement_only = merge_equipment(primary, supplement)
+
+    assert merged["_search_ids"] == ["dionatha:shared"]
+    assert "_search_ids" not in primary_only
+    assert "_search_ids" not in supplement_only

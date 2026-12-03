@@ -1534,15 +1534,17 @@ class ArsenalClient:
             return parts
 
     async def load_cached(self) -> None:
-        """Load diagnostics from disk without making network requests."""
-        async with self._lock:
+        """Load missing catalog data from disk without making network requests."""
+        if not self._items:
             path = self._primary_cache_path()
-            if not self._items and path.is_file():
-                self._load_from(path, self.cache_dir / "aliases.json")
-                self._loaded_at = path.stat().st_mtime
-        async with self._dionatha_lock:
-            if not self._dionatha_disk_checked:
-                await self._try_load_dionatha_disk()
+            if path.is_file():
+                async with self._lock:
+                    if not self._items and self._load_from(path, self.cache_dir / "aliases.json"):
+                        self._loaded_at = path.stat().st_mtime
+        if not self._dionatha_disk_checked:
+            async with self._dionatha_lock:
+                if not self._dionatha_disk_checked:
+                    await self._try_load_dionatha_disk()
 
     async def refresh_all(self) -> list[str]:
         """Coalesce concurrent administrator refreshes into one shared operation."""
@@ -1669,18 +1671,64 @@ class ArsenalClient:
         normalized = normalize_query(query)
         return bool(normalized) and normalized in _local_alias_keys()
 
-    def resolve_alias(self, query: str) -> dict[str, Any] | None:
+    @staticmethod
+    def _catalog_identity_ids(item: dict[str, Any]) -> frozenset[str]:
+        # The supplemental IDs are assigned by merge_equipment, not the
+        # provider or the alias text.
+        ids = (item.get("id"), *(item.get("_search_ids") or ()))
+        return frozenset(
+            value.removeprefix("dionatha:")
+            for value in ids
+            if isinstance(value, str) and value
+        )
+
+    def expand_merged_identity_ids(self, ids: frozenset[str]) -> frozenset[str]:
+        excluded = set(ids)
+        for item in getattr(self, "_merged_items", ()):
+            equivalents = self._catalog_identity_ids(item)
+            if not equivalents.isdisjoint(ids):
+                excluded.update(equivalents)
+        return frozenset(excluded)
+
+    def _eligible_exact_aliases(
+        self, query: str, removed_ids: frozenset[str]
+    ) -> list[dict[str, Any]]:
+        key = normalize_query(query)
+        for lookup in dict.fromkeys((query.strip().casefold(), key)):
+            matches = [
+                item for item in self._index.get(lookup, [])
+                if self._catalog_identity_ids(item).isdisjoint(removed_ids)
+                or any(
+                    normalize_query(str(item.get(field) or "")) == key
+                    for field in ("nameZh", "nameEn")
+                )
+            ]
+            if matches:
+                return matches
+        return []
+
+    def has_eligible_exact_alias(self, query: str, removed_ids: frozenset[str]) -> bool:
+        """Check the loaded index without fetching either catalog."""
+        return bool(self._eligible_exact_aliases(query, removed_ids))
+
+    def resolve_alias(
+        self, query: str, *, removed_ids: frozenset[str] = frozenset()
+    ) -> dict[str, Any] | None:
         """Resolve an exact name/nickname to one catalog entry.
 
         Only unambiguous exact matches are returned.  Broad partial matches are
         deliberately rejected so a wiki lookup never jumps to an unrelated item.
+        The optional exclusion is per item and preserves exact canonical names.
         """
         query = str(query or "").strip()
         if not query:
             return None
         folded = query.casefold()
         normalized = normalize_query(folded)
-        bucket = self._index.get(folded) or self._index.get(normalized)
+        if removed_ids:
+            bucket = self._eligible_exact_aliases(query, removed_ids)
+        else:
+            bucket = self._index.get(folded) or self._index.get(normalized)
         if not bucket:
             return None
         bucket = self._preferred_kind_items(bucket, normalized)
