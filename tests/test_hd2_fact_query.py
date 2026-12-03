@@ -7,6 +7,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import httpx
 import pytest
 
 from atri_qq_bot.config.loader import load_config
@@ -134,9 +135,14 @@ def test_deadline_is_enforced_and_cancellation_is_preserved():
     asyncio.run(verify_slow())
 
 
-def test_backend_exception_becomes_unavailable():
-    service = SimpleNamespace(get_arsenal_fact=AsyncMock(side_effect=OSError("offline")))
-    assert _verify(_config(), service).status is FactStatus.UNAVAILABLE
+@pytest.mark.parametrize(("exception", "status"), [
+    (OSError("offline"), FactStatus.UNAVAILABLE),
+    (httpx.ConnectError("offline"), FactStatus.UNAVAILABLE),
+    (httpx.ReadTimeout("slow read"), FactStatus.TIMEOUT),
+])
+def test_backend_exception_returns_a_typed_fallback(exception, status):
+    service = SimpleNamespace(get_arsenal_fact=AsyncMock(side_effect=exception))
+    assert _verify(_config(), service).status is status
 
 
 def test_resolve_entity_id_rejects_alias_and_partial_or_ambiguous_id():
