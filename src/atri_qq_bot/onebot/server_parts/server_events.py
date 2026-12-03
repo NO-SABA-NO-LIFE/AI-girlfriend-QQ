@@ -1059,16 +1059,47 @@ class OneBotEventMixin:
             # 确定性命令提示：用户提到强命令词/缩写时，明确告诉模型对应的规范
             # 命令，提高 NL 召回；只提示不强制，模型仍结合上下文判断是否调用。
             hinted_command = detect_hd2_command_hint(plain_text)
-            hinted_entity = None
-            if hinted_command is None:
-                hinted_entity = detect_hd2_entity_hint(plain_text)
-                if hinted_entity:
-                    hinted_command = "hd2data"
-            if hinted_command:
-                mentioned = hinted_entity or hinted_command
+            hinted_entity = detect_hd2_entity_hint(plain_text)
+            verified_intel = ""
+            if hinted_entity:
+                # 模型经常凭记忆答数值，甚至把俗称认成别的装备。命中具体条目时
+                # 先由程序查一遍：回执和情报图进待发队列，模型只负责组织语言。
+                try:
+                    verified_intel = await self._hd2_nl_executor(
+                        conversation_id,
+                        "hd2data",
+                        hinted_entity,
+                        internal=False,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    LOGGER.warning("[HD2] auto intel failed: %s", exc)
+                    verified_intel = ""
+                if verified_intel.startswith(
+                    ("Helldivers 情报获取失败", "该命令没有返回情报")
+                ):
+                    verified_intel = ""
+                LOGGER.info(
+                    "[HD2] auto intel entity=%s ok=%s",
+                    hinted_entity,
+                    bool(verified_intel),
+                )
+            if verified_intel:
+                prefix = f"{extra_system}\n" if extra_system else ""
                 extra_system = (
-                    f"{extra_system}\n用户提到了“{mentioned}”，这对应 query_helldivers"
-                    f" 工具的 command=\"{hinted_command}\"。若确认是在询问《Helldivers 2》"
+                    prefix
+                    + f"已针对“{hinted_entity}”查好情报，会随本轮回复一起发出。"
+                    "请严格依据下面这份回执用一句自然的话引导，不要再次调用查询工具，"
+                    "也不要凭记忆改写装备名或数值：\n"
+                    + verified_intel
+                )
+            elif hinted_command or hinted_entity:
+                command = hinted_command or "hd2data"
+                mentioned = hinted_entity or hinted_command
+                prefix = f"{extra_system}\n" if extra_system else ""
+                extra_system = (
+                    prefix
+                    + f"用户提到了“{mentioned}”，这对应 query_helldivers"
+                    f" 工具的 command=\"{command}\"。若确认是在询问《Helldivers 2》"
                     "情报，请直接调用该工具；与游戏无关则正常对话。"
                 )
 
