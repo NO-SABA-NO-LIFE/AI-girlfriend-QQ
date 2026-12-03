@@ -12,6 +12,7 @@ import asyncio
 import copy
 import hashlib
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -1306,14 +1307,20 @@ class ArsenalClient:
     def _load_from(self, catalog_path: Path, aliases_path: Path) -> bool:
         try:
             bundle_path = self.cache_dir / "primary_snapshot.json"
-            if bundle_path.is_file():
-                bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+            snapshot_path = bundle_path if bundle_path.is_file() else catalog_path
+            with snapshot_path.open(encoding="utf-8") as snapshot:
+                cached_at = os.fstat(snapshot.fileno()).st_mtime
+                snapshot_body = snapshot.read()
+            if snapshot_path == bundle_path:
+                bundle = json.loads(snapshot_body)
                 catalog_body = json.dumps(bundle["catalog"])
                 aliases_body = json.dumps(bundle["aliases"])
             else:
-                catalog_body = catalog_path.read_text(encoding="utf-8")
+                catalog_body = snapshot_body
                 aliases_body = aliases_path.read_text(encoding="utf-8") if aliases_path.is_file() else '{"entries":[]}'
             catalog = self._validate_primary(catalog_body)
+            for item in catalog["items"]:
+                item["_primary_cache_saved_at"] = cached_at
             aliases = self._validate_primary(aliases_body, aliases=True)
             candidate = self._primary_candidate(catalog, aliases)
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
@@ -1635,6 +1642,18 @@ class ArsenalClient:
             item["_query_hint"] = hint if len(matches) == 1 and matches[0] is item else selector
         self._merged_items = merged
         self._index = index
+
+    def resolve_entity_id(self, entity_id: str) -> dict[str, Any] | None:
+        """Resolve an ID without accepting an unrelated alias or fuzzy match."""
+        key = entity_id.strip().casefold()
+        if not key:
+            return None
+        matches = []
+        for item in self._index.get(key, ()):
+            ids = (item.get("id"), *(item.get("_search_ids") or ()))
+            if any(str(value or "").casefold() == key for value in ids):
+                matches.append(item)
+        return matches[0] if len(matches) == 1 else None
 
     def aliases_for(self, item_id: str) -> list[str]:
         item_id = str(item_id or "")

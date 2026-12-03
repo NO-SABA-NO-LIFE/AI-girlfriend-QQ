@@ -416,6 +416,7 @@ def _build_config(root: Path) -> BotConfig:
             root / "data" / "accounts" / "index.sqlite3",
             root,
         ),
+        hd2_text_fact_enabled=_env_bool("HD2_TEXT_FACT_ENABLED", False),
         hd2_merge_messages=_env_bool("HD2_MERGE_MESSAGES", False),
     )
 
