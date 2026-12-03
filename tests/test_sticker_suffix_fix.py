@@ -124,9 +124,10 @@ def test_strong_tag_without_reply_evidence_is_downgraded(tmp_path: Path) -> None
     manager = StickerManager(tmp_path / "stickers")
 
     # 强情绪标签必须能在亚托莉自己的回复里找到证据；“走，出发”没有
-    # pout 证据，不能因为用户文本没有别的情绪就默认采信。
+    # sad 证据，不能因为用户文本没有别的情绪就默认采信。
+    # （pout 已降为弱标签，不再走这条规则。）
     assert manager.validate_emotion_tag(
-        "pout", "一起打游戏吧", "走，出发。"
+        "sad", "一起打游戏吧", "走，出发。"
     ) == "neutral"
 
 
@@ -147,7 +148,7 @@ def test_mismatched_face_not_built_when_tag_contradicted(tmp_path: Path) -> None
     config = _config(sticker_dir)
 
     messages = build_outgoing_messages(
-        "哼，谁笨了。", "哈哈你好笨", manager, config, emotion_label="pout"
+        "哼，谁笨了。", "哈哈你好笨", manager, config, emotion_label="angry"
     )
 
     # Contradicted tag: no face/sticker/image and no emoji suffix.

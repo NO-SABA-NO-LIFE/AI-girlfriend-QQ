@@ -16,6 +16,7 @@ from atri_qq_bot.config import BotConfig
 from atri_qq_bot.message_plan import build_outgoing_messages
 from atri_qq_bot.persona import AtriReplyEngine
 from atri_qq_bot.persona.reply_rules import _extract_emotion_tag
+from atri_qq_bot.sticker_parts.core import DEFAULT_EMOTION_KEYWORDS
 from atri_qq_bot.stickers import StickerManager
 
 
@@ -103,12 +104,12 @@ def _manager(tmp_path) -> StickerManager:
 def test_choose_suppresses_tag_contradicted_by_words(tmp_path) -> None:
     manager = _manager(tmp_path)
 
-    # The user text carries strong happy evidence while the reply has no pout
-    # evidence: the lazy pout tag is contradicted and the expression is
-    # suppressed instead of sending a mismatched face.
+    # The reply itself carries strong happy evidence ("哈哈") while the tag
+    # says pout: the tag is contradicted and the expression is suppressed
+    # instead of sending a mismatched face.
     choice = manager.choose(
         "哈哈你好笨",
-        "哼，谁笨了",
+        "哈哈，谁笨了",
         chance=1.0,
         cooldown_seconds=0,
         emotion_override="pout",
@@ -350,3 +351,91 @@ def test_finalize_reply_without_tag_leaves_empty_pending(tmp_path) -> None:
 
     assert "[[emotion:" not in final
     assert engine.consume_emotion_label("private:1") == ""
+
+
+# --- 词表误判回归：自称口头禅、问候语与傲娇短句 ---
+
+
+def test_proud_keywords_exclude_persona_catchphrase() -> None:
+    # 「高性能」「亚托莉」是自称口头禅和名字，不是自豪证据；
+    # 留在词表里会让每句自我介绍都变成 proud 强证据，否决其他标签。
+    keywords = DEFAULT_EMOTION_KEYWORDS["proud"]
+
+    assert "高性能" not in keywords
+    assert "亚托莉" not in keywords
+
+
+def test_high_performance_line_does_not_block_teasing(tmp_path) -> None:
+    manager = _manager(tmp_path)
+
+    # 生产日志里最常见的误拒：一句自我介绍把 teasing 标签否决掉。
+    assert manager.validate_emotion_tag(
+        "teasing",
+        "你才是玩具呢",
+        "本机可是高性能的机器人少女，别拿几块钱的玩具跟我比。",
+    ) == "teasing"
+
+
+def test_proud_tag_needs_real_boast_evidence(tmp_path) -> None:
+    manager = _manager(tmp_path)
+
+    assert manager.validate_emotion_tag(
+        "proud",
+        "",
+        "本机可是高性能的机器人少女。",
+    ) == "neutral"
+    assert manager.validate_emotion_tag(
+        "proud",
+        "",
+        "厉害吧，本机一次就启动了。",
+    ) == "proud"
+
+
+def test_greeting_hao_ya_does_not_count_as_happy(tmp_path) -> None:
+    manager = _manager(tmp_path)
+
+    assert manager.validate_emotion_tag("happy", "", "晚上好呀。") == "neutral"
+    assert manager.validate_emotion_tag(
+        "teasing", "", "晚上好呀。哼，今天还算有礼貌嘛。"
+    ) == "teasing"
+
+
+def test_pout_tag_trusted_without_keyword(tmp_path) -> None:
+    manager = _manager(tmp_path)
+
+    # 傲娇短句没有固定词表，不能因为「没自证」就把 pout 全部拒掉。
+    choice = manager.choose(
+        "你才是赛博女儿吧",
+        "喂！说谁是赛博女儿呢，本机明明是高性能的机器人少女。",
+        chance=1.0,
+        cooldown_seconds=0,
+        emotion_override="pout",
+    )
+
+    assert choice is not None
+    assert choice.emotion == "pout"
+
+
+def test_pout_tag_still_suppressed_by_other_emotion(tmp_path) -> None:
+    manager = _manager(tmp_path)
+
+    # 降级成弱标签不等于无条件采信：回复里出现别的情绪的强证据照样否决。
+    choice = manager.choose(
+        "你才是赛博女儿吧",
+        "哈哈哈，本机才不生气呢。",
+        chance=1.0,
+        cooldown_seconds=0,
+        emotion_override="pout",
+    )
+
+    assert choice is None
+
+
+def test_pout_tag_accepts_tsundere_denial_phrase(tmp_path) -> None:
+    manager = _manager(tmp_path)
+
+    # 「才不是」是最常见的傲娇否认口吻，pout 标签不能反过来被
+    # teasing 的同词证据否决。
+    assert manager.validate_emotion_tag(
+        "pout", "", "喂！这叫高性能机器人的从容，才不是什么本事！"
+    ) == "pout"
