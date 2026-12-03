@@ -125,9 +125,8 @@ def glossary_prompt(server: Any, mode: str, event: dict[str, Any], text: str, qu
         runtime = getattr(server, "_hd2_chat_glossary_runtime", None)
         if runtime is None:
             runtime = GlossaryRuntime()
-            runtime.refresh()
             server._hd2_chat_glossary_runtime = runtime
-        snapshot = runtime.snapshot
+        snapshot = runtime.get_snapshot()
         if snapshot is None:
             return ""
         evidence = VerifiedQuote(quote) if quote else None
@@ -140,7 +139,8 @@ def glossary_prompt(server: Any, mode: str, event: dict[str, Any], text: str, qu
             key = (account, _conversation_id(event), sender)
             now = time.monotonic()
             if result.state == GlossaryState.CONFIRMED:
-                topics.remember(key, tuple(item.entity_id for item in result.confirmed), now)
+                if result.injected:
+                    topics.remember(key, tuple(item.entity_id for item in result.injected), now)
             elif result.reason == "game_conflict":
                 topics.discard(key)
             elif continues_topic(text) and (entity_ids := topics.get(key, now)):

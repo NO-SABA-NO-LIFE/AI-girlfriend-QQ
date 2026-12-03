@@ -4,7 +4,11 @@ import json
 import logging
 import time
 from types import SimpleNamespace
+from unittest.mock import Mock
 
+import pytest
+
+from atri_qq_bot.helldivers.core import chat_glossary
 from atri_qq_bot.onebot.server_parts.glossary_topics import GlossaryTopics
 from atri_qq_bot.onebot.server_parts.server_glossary import (
     _topic_cache,
@@ -30,6 +34,48 @@ def test_shadow_reports_safe_metadata_without_injecting(caplog):
     assert "sg-225sp-breaker-spray-pray" in caplog.text
     assert "专属原话" not in caplog.text
     assert server._hd2_chat_glossary_topics is None
+
+
+@pytest.mark.parametrize("mode", ["shadow", "on"])
+def test_topic_cache_keeps_only_entities_that_fit_the_hint(mode):
+    server = _server(mode)
+    hint = glossary_prompt(server, mode, _event(), "HD2 鸟喷、电喷、RL-77、东线", "")
+
+    assert bool(hint) is (mode == "on")
+    assert _topic_cache(server, mode).get((1, "group:3", 2), time.monotonic()) == (
+        "sg-225sp-breaker-spray-pray", "arc-12-blitzer", "rl-77-airburst-rocket-launcher",
+    )
+
+
+def test_confirmed_turn_without_a_rendered_hint_does_not_replace_topic(monkeypatch):
+    server = _server("on")
+    assert glossary_prompt(server, "on", _event(), "HD2 鸟喷", "")
+    monkeypatch.setattr(chat_glossary, "_MAX_HINT_CHARS", 1)
+
+    assert not glossary_prompt(server, "on", _event(), "HD2 电喷", "")
+    assert _topic_cache(server, "on").get((1, "group:3", 2), time.monotonic()) == (
+        "sg-225sp-breaker-spray-pray",
+    )
+
+
+def test_prompt_retries_failed_initial_load_after_cooldown(monkeypatch, caplog):
+    snapshot = chat_glossary.GlossarySnapshot.load()
+    load = Mock(side_effect=[OSError("temporary read failure"), snapshot])
+    clock = Mock(return_value=100.0)
+    monkeypatch.setattr(chat_glossary.GlossarySnapshot, "load", load)
+    monkeypatch.setattr(chat_glossary, "time", SimpleNamespace(monotonic=clock))
+    server = _server("on", False)
+
+    assert not glossary_prompt(server, "on", _event(), "HD2 鸟喷", "")
+    clock.return_value += chat_glossary._LOAD_RETRY_SECONDS - 1
+    assert not glossary_prompt(server, "on", _event(), "HD2 鸟喷", "")
+    assert load.call_count == 1
+    assert caplog.text.count("hd2_glossary_load_failed error_type=OSError") == 1
+
+    clock.return_value += 1
+    assert glossary_prompt(server, "on", _event(), "HD2 鸟喷", "")
+    assert glossary_prompt(server, "on", _event(), "HD2 鸟喷", "")
+    assert load.call_count == 2
 
 
 def test_mode_change_detaches_inflight_topic_writes():
