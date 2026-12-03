@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 
+import httpx
+
 from .._logging import logger
 from .war_state import normalize_faction
 
@@ -123,9 +125,9 @@ async def verify_text_fact(
                 return await service.get_arsenal_fact(target)
             elif request.kind is FactKind.WARFRONT:
                 return await service.get_cached_warfront_fact(target)
-    except TimeoutError:
+    except (TimeoutError, httpx.TimeoutException):
         return FactResult(FactStatus.TIMEOUT, "本轮查证超时。")
-    except (TypeError, ValueError, OSError, AttributeError):
+    except (httpx.TransportError, TypeError, ValueError, OSError, AttributeError):
         logger.warning("[HD2] text fact verification failed", exc_info=True)
 
     return FactResult(FactStatus.UNAVAILABLE, "暂时没有可核验的资料。")
