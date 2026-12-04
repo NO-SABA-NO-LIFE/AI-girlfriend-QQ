@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+import re
 import time
 from difflib import SequenceMatcher
 from typing import Any
@@ -47,6 +48,95 @@ from .reply_rules import (
     _shares_content_word,
     _strip_leading_private_mention,
 )
+
+
+_REPEAT_SPLIT_RE = re.compile(r"[。！？!?；;\n]+")
+_REPEAT_NOISE_RE = re.compile(r"[\s，。！？!?~～、,.；;：:…「」『』“”\"'（）()\[\]【】]+")
+_REPEAT_REQUEST_MARKERS = (
+    "再说一遍",
+    "再讲一遍",
+    "重复一遍",
+    "复述",
+    "刚才说",
+    "刚刚说",
+    "上一句",
+    "原话",
+)
+
+
+def _repeat_compact(text: str) -> str:
+    return _REPEAT_NOISE_RE.sub("", str(text or "")).lower()
+
+
+def _repeat_units(text: str) -> list[str]:
+    """按句切出足够长的片段，用来识别拼接式复读。"""
+    units: list[str] = []
+    for raw in _REPEAT_SPLIT_RE.split(str(text or "")):
+        compact = _repeat_compact(raw)
+        if len(compact) >= 10:
+            units.append(compact)
+    return units
+
+
+def _is_repeat_request(user_text: str) -> bool:
+    normalized = str(user_text or "").strip()
+    return any(marker in normalized for marker in _REPEAT_REQUEST_MARKERS)
+
+
+def _reply_repeats_recent(reply_text: str, old_replies: list[str] | tuple[str, ...]) -> bool:
+    """检测整句复读和“两段旧话拼成一条”的复读。
+
+    整条相似度对拼接式复读不敏感：把两段旧回复拼起来后，与任何单段旧回复
+    的 SequenceMatcher 都会被稀释。这里再按句子粒度做包含/近似匹配，
+    只有重复片段占新回复足够比例时才判定，避免正常复述关键词被误杀。
+    """
+    normalized_reply = _normalize_for_compare(reply_text)
+    reply_units = _repeat_units(reply_text)
+    total_chars = len(_repeat_compact(reply_text))
+    if total_chars <= 0:
+        return False
+
+    matched_units: set[str] = set()
+    for old_reply in old_replies:
+        normalized_old = _normalize_for_compare(old_reply)
+        if normalized_reply and normalized_old:
+            similarity = SequenceMatcher(None, normalized_reply, normalized_old).ratio()
+            if similarity >= 0.74:
+                return True
+
+        old_compact = _repeat_compact(old_reply)
+        if not old_compact:
+            continue
+        old_units = _repeat_units(old_reply)
+        for unit in reply_units:
+            if unit in matched_units:
+                continue
+            if unit in old_compact:
+                matched_units.add(unit)
+                continue
+            if any(
+                SequenceMatcher(None, unit, old_unit).ratio() >= 0.86
+                for old_unit in old_units
+            ):
+                matched_units.add(unit)
+
+    repeated_chars = sum(len(unit) for unit in matched_units)
+    return repeated_chars >= 10 and repeated_chars / total_chars >= 0.45
+
+
+def _drop_repeated_reply_parts(reply_text: str, old_replies: list[str] | tuple[str, ...]) -> str:
+    """去掉与旧回复完全相同的整句，保留其余新内容。"""
+    old_compact = "\n".join(_repeat_compact(old) for old in old_replies)
+    if not old_compact:
+        return reply_text
+    parts = re.split(r"(?<=[。！？!?；;\n])", str(reply_text or ""))
+    kept: list[str] = []
+    for part in parts:
+        compact = _repeat_compact(part)
+        if len(compact) >= 10 and compact in old_compact:
+            continue
+        kept.append(part)
+    return "".join(kept).strip()
 
 
 class EngineContextMixin:
@@ -226,6 +316,25 @@ class EngineContextMixin:
             limit=12,
         )
 
+    def _repeats_recent_reply(
+        self,
+        conversation_id: str,
+        user_text: str,
+        reply_text: str,
+    ) -> bool:
+        return not _is_repeat_request(user_text) and _reply_repeats_recent(
+            reply_text, self._recent_replies[conversation_id]
+        )
+
+    def _drop_repeated_reply_parts(
+        self,
+        conversation_id: str,
+        reply_text: str,
+    ) -> str:
+        return _drop_repeated_reply_parts(
+            reply_text, self._recent_replies[conversation_id]
+        )
+
     def _needs_rewrite(self, conversation_id: str, user_text: str, reply_text: str) -> bool:
         if not reply_text or len(reply_text.strip()) < 2:
             return True
@@ -255,17 +364,12 @@ class EngineContextMixin:
         if _is_distress(user_text) and not _has_specific_support_move(reply_text):
             return True
 
-        normalized_reply = _normalize_for_compare(reply_text)
         if any(pattern in reply_text for pattern in GENERIC_REPLY_PATTERNS):
             if not _shares_content_word(user_text, reply_text):
                 return True
 
-        for old_reply in self._recent_replies[conversation_id]:
-            similarity = SequenceMatcher(
-                None, normalized_reply, _normalize_for_compare(old_reply)
-            ).ratio()
-            if similarity >= 0.74:
-                return True
+        if self._repeats_recent_reply(conversation_id, user_text, reply_text):
+            return True
 
         return False
 

@@ -1,6 +1,7 @@
 # 场景控制模板
 
 当前场景：{{scene}}
+当前真实时刻：{{local_time}}（Asia/Shanghai）。涉及早晚、作息、该不该睡时以此为准，不要根据“早安/晚安”等问候语反推时段。
 动态情绪：{{emotion}}
 {{scene_rule}}
 {{lore_rule}}

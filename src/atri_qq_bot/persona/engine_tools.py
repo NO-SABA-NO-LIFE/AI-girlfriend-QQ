@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from ..application.automatic_tool_runner import AutomaticToolRunner
@@ -135,6 +135,24 @@ class EngineToolsMixin:
         if conversation_id.startswith("group:"):
             messages.append({"role": "system", "content": GROUP_PROMPT})
         messages.append({"role": "system", "content": load_prompt("reply_contract")})
+        # 时间提示必须独立于工具开关：群聊里没有工具时，模型仍会看到“早安”
+        # 之类的问候并自行猜时段。固定按项目使用的 Asia/Shanghai 注入，
+        # 避免生产机时区是 UTC 时把下午说成上午。
+        local_now = datetime.now(timezone(timedelta(hours=8)))
+        messages.append(
+            {
+                "role": "system",
+                "content": (
+                    f"系统运行时刻：{local_now:%Y-%m-%d %H:%M:%S}（Asia/Shanghai，UTC+8）。"
+                    "这是当前真实日期与时刻。判断“现在/今天/早晚/作息/早安晚安/该不该睡”时，"
+                    "一律以此为准；群友说“早安/晚安”只是问候，不代表当前就是早晨/夜晚。"
+                    "构造“最近/最新/今天”的搜索关键词时必须以此为准，"
+                    "不得使用模型训练记忆里的旧年月；"
+                    "历史对话可能来自更早的时间，不要把历史里的时段或话题（如昨晚说睡觉）当成当前，"
+                    "跨过午夜即为新的一天；需要精确时间时以此时刻为准，不要凭训练记忆猜。"
+                ),
+            }
+        )
         if identity_context_needed or _needs_capability_context(user_text, tool_context):
             messages.append({"role": "system", "content": load_prompt("capabilities")})
         if extra_system:
@@ -177,20 +195,6 @@ class EngineToolsMixin:
                         TOOL_INSTRUCTION_PROMPT
                         if agent_protocol_enabled
                         else AUTOMATIC_TOOL_INSTRUCTION_PROMPT
-                    ),
-                }
-            )
-            local_now = datetime.now().astimezone()
-            messages.append(
-                {
-                    "role": "system",
-                    "content": (
-                        f"系统运行时刻：{local_now:%Y-%m-%d %H:%M:%S %z}。这是当前真实日期与时刻。"
-                        "构造“最近/最新/今天”的搜索关键词时必须以此为准，"
-                        "不得使用模型训练记忆里的旧年月；"
-                        "日常对话中，凡涉及“现在/今天/早晚/作息/早安晚安/该不该睡”的判断，也必须以此刻为准；"
-                        "历史对话可能来自更早的时间，不要把历史里的时段或话题（如昨晚说睡觉）当成当前，"
-                        "跨过午夜即为新的一天；需要精确时间时仍调用 get_current_time。"
                     ),
                 }
             )
@@ -364,7 +368,9 @@ class EngineToolsMixin:
                         "content": (
                             "接下来是最近群聊的实际 user/assistant 消息，只用于理解正在延续的话题。"
                             "user 消息已带群友昵称；assistant 是你此前实际发出的内容，"
-                            "不要把自己的建议归给群友。"
+                            "不要把自己的建议归给群友。旧回复只用于理解上下文，"
+                            "不要原样复述或拼接后重发；当前只回答最新一条点名/艾特你的内容，"
+                            "此前已经答过的话题不要重新回答，除非对方明确追问。"
                         ),
                     }
                 )

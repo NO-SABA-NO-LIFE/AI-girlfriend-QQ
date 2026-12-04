@@ -3,6 +3,7 @@ from __future__ import annotations
 import random
 import re
 import unicodedata
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from ..language_guard import has_illegal_language_or_garbage
@@ -297,6 +298,7 @@ def _scene_control_prompt(
     return render_prompt(
         "scene_control",
         scene=scene,
+        local_time=datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M"),
         emotion=emotion,
         scene_rule=scene_rule,
         lore_rule=lore_rule,
