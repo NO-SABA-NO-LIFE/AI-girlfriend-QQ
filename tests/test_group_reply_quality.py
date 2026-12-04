@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from datetime import datetime, timedelta, timezone
 
 from atri_qq_bot.config import BotConfig
@@ -213,6 +214,63 @@ def test_engine_replaces_morning_assumption_after_noon(tmp_path, monkeypatch) ->
     assert reply == "下午好，今天也打起精神来。"
 
 
+def test_normal_schedule_talk_after_noon_is_not_flagged(monkeypatch) -> None:
+    monkeypatch.setattr(reply_rules, "_local_now", lambda: AFTERNOON)
+
+    assert _time_conflict_terms("我一向起得早，六点就醒了。") == []
+    assert _time_conflict_terms("你明天不是要起得早吗，早点睡。") == []
+
+
+def test_night_small_talk_with_early_is_not_flagged(monkeypatch) -> None:
+    night = datetime(2026, 12, 4, 22, 10, tzinfo=CST)
+    monkeypatch.setattr(reply_rules, "_local_now", lambda: night)
+
+    assert _time_conflict_terms("这么早就睡？再打一把嘛。") == []
+
+
+def test_identical_short_greeting_is_not_a_repeat() -> None:
+    # 群里两个人先后说早安，回两次“早安。”是正常接话，不是复读。
+    assert _reply_repeats_recent("早安。", ["早安。"]) is False
+    assert _reply_repeats_recent(
+        "下午好，今天也打起精神来。", ["下午好，今天也打起精神来。"]
+    ) is False
+
+
+def test_long_identical_reply_is_still_a_repeat() -> None:
+    long_reply = (
+        "配装别乱抄，先把甲穿够了再说。爆裂铳打虫族要带够弹药，"
+        "别拿它去怼机器人的重甲，效率低得离谱。"
+    )
+    assert _reply_repeats_recent(long_reply, [long_reply]) is True
+
+
+def test_old_reply_outside_repeat_window_is_ignored(tmp_path) -> None:
+    config = BotConfig(
+        bot_qq=100000001,
+        host="127.0.0.1",
+        port=8765,
+        reply_mode="smart",
+        openai_api_key="test-key",
+        openai_base_url="https://example.test/v1",
+        openai_model="test-model",
+        temperature=0.4,
+        max_tokens=350,
+        memory_path=tmp_path / "memory.json",
+        llm_tools_enabled=False,
+    )
+    engine = AtriReplyEngine(config)
+    long_reply = (
+        "配装别乱抄，先把甲穿够了再说。爆裂铳打虫族要带够弹药，"
+        "别拿它去怼机器人的重甲，效率低得离谱。"
+    )
+    # 三天前说过同样的话，不算复读；一分钟前说过才算。
+    engine.memory.observe_bot("group:1", long_reply, now=time.time() - 3 * 86400)
+    assert engine._repeats_recent_reply("group:1", "在吗", long_reply) is False
+
+    engine.memory.observe_bot("group:1", long_reply, now=time.time() - 60)
+    assert engine._repeats_recent_reply("group:1", "在吗", long_reply) is True
+
+
 def test_morning_breakfast_is_not_a_conflict(monkeypatch) -> None:
     morning = datetime(2026, 12, 4, 9, 20, tzinfo=CST)
     monkeypatch.setattr(reply_rules, "_local_now", lambda: morning)
@@ -280,6 +338,44 @@ def test_repetition_detection_uses_persisted_history_after_restart(tmp_path) -> 
     assert engine._repeats_recent_reply("group:1", "哎呀，是我睡糊涂了", dump) is True
 
 
+def test_failed_rewrite_keeps_a_sendable_reply(tmp_path, monkeypatch) -> None:
+    config = BotConfig(
+        bot_qq=100000001,
+        host="127.0.0.1",
+        port=8765,
+        reply_mode="smart",
+        openai_api_key="test-key",
+        openai_base_url="https://example.test/v1",
+        openai_model="test-model",
+        temperature=0.4,
+        max_tokens=350,
+        memory_path=tmp_path / "memory.json",
+        llm_tools_enabled=False,
+    )
+    engine = AtriReplyEngine(config)
+    for old in OLD_REPLIES:
+        engine.record_bot_reply("group:1", old)
+    monkeypatch.setattr(engine, "_needs_rewrite", lambda *args, **kwargs: False)
+    dump = f"{OLD_REPLIES[0]}{OLD_REPLIES[1]}早啊，今天终于舍得冒泡啦？"
+    calls = {"count": 0}
+
+    async def flaky_guarded_api(*args, **kwargs):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return dump
+        # 第二次（重写）失败：不能让已经拿到的内容整条丢掉。
+        raise RuntimeError("重写失败")
+
+    monkeypatch.setattr(engine, "_reply_with_guarded_api", flaky_guarded_api)
+    reply = asyncio.run(
+        engine.reply("group:1", "@亚托莉 哎呀，是我睡糊涂了", nickname="群友")
+    )
+
+    assert reply
+    assert "猫粮" not in reply
+    assert "小鱿鱼" not in reply
+
+
 def test_group_history_is_injected_as_transcript_not_assistant_turns(tmp_path) -> None:
     config = BotConfig(
         bot_qq=100000001,
@@ -317,6 +413,11 @@ def test_group_history_is_injected_as_transcript_not_assistant_turns(tmp_path) -
     assert all(message.get("role") != "assistant" for message in messages)
     assert any(
         "旧回复：电喷是中型穿甲" in str(message.get("content") or "")
+        for message in messages
+    )
+    # 记录里的“亚托莉: …”必须被说明成机器人自己，否则小模型会把她当第三个群友。
+    assert any(
+        "“亚托莉”就是你自己" in str(message.get("content") or "")
         for message in messages
     )
 

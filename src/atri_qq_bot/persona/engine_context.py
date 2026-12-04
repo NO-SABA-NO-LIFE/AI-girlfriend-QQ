@@ -68,6 +68,10 @@ _REPEAT_REQUEST_MARKERS = (
 )
 
 
+_REPLY_REPEAT_WINDOW_SECONDS = 2 * 60 * 60
+_MIN_REPEAT_CHARS = 30
+
+
 def _repeat_compact(text: str) -> str:
     return _REPEAT_NOISE_RE.sub("", str(text or "")).lower()
 
@@ -98,6 +102,10 @@ def _reply_repeats_recent(reply_text: str, old_replies: list[str] | tuple[str, .
     reply_units = _repeat_units(reply_text)
     total_chars = len(_repeat_compact(reply_text))
     if total_chars <= 0:
+        return False
+    # 短句本来就会重复：群里两个人先后说“早安”，回两次“早安。”完全正常；
+    # 复读问题只发生在长回复整段照搬或拼接时，短句放行，与改动前行为一致。
+    if total_chars < _MIN_REPEAT_CHARS:
         return False
 
     matched_units: set[str] = set()
@@ -189,7 +197,6 @@ class EngineContextMixin:
         *,
         current_user_text: str = "",
         limit: int = 12,
-        within_seconds: float | None = None,
     ) -> str:
         lines: list[str] = []
         entries = self.memory.recent_history(conversation_id, limit=limit + 3)
@@ -214,13 +221,6 @@ class EngineContextMixin:
             ):
                 skipped_current = True
                 continue
-            if within_seconds is not None:
-                try:
-                    age_seconds = current_now - float(entry.get("at"))
-                except (TypeError, ValueError):
-                    age_seconds = None
-                if age_seconds is None or age_seconds > float(within_seconds):
-                    break
             selected.append(entry)
             if len(selected) >= limit:
                 break
@@ -341,6 +341,7 @@ class EngineContextMixin:
 
         只用内存 deque 时，服务重启后的第一条坏回复会把重启前的旧回复
         当成“新内容”放过；记忆里的 assistant 历史必须一起参与比对。
+        但“复读”只指刚说过的话：两天前同样的“下午好”不是复读，按时间窗过滤。
         """
         old_replies = [
             str(text).strip()
@@ -351,10 +352,17 @@ class EngineContextMixin:
             entries = self.memory.recent_history(conversation_id, limit=limit * 2)
         except Exception:
             entries = []
+        now = time.time()
         for entry in entries:
             if str(entry.get("role") or "") != "assistant":
                 continue
             text = str(entry.get("text") or "").strip()
+            try:
+                at = float(entry.get("at"))
+            except (TypeError, ValueError):
+                continue
+            if now - at > _REPLY_REPEAT_WINDOW_SECONDS:
+                continue
             if (
                 text
                 and not _looks_like_history_dump(text)
