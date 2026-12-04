@@ -272,15 +272,17 @@ def _day_period(hour: int) -> str:
 
 
 def _time_guard_prompt(now: datetime | None = None) -> str:
-    """紧贴当前用户消息的时段约束，优先于问候语带来的时段联想。"""
+    """紧贴当前用户消息的时段事实。
+
+    这里只陈述时间，不列举“早餐/一大早/来得挺早”之类的错误说法：
+    4B 级模型对否定式指令会把列举词当成候选词，反而更容易说错。
+    真正兜底的是输出层的 _time_conflict_terms 检测。
+    """
     current = now or _local_now()
     period = _day_period(current.hour)
     return (
-        f"当前真实时刻：{current:%Y-%m-%d %H:%M}（{period}，Asia/Shanghai）。"
-        "群友说“早安/晚安”只是问候，不代表现在真的是早上或晚上。"
-        "回复涉及时段、早餐、早起、作息、该不该睡时，必须服从这个时刻。"
-        "现在是中午、下午、晚上或深夜时，不要说“一大早”“来得挺早”“这么早”“起得早”，"
-        "也不要说自己“还没吃早饭”“先把早餐解决”；早餐本身作为话题可以正常讨论。"
+        f"当前时刻：{current:%Y-%m-%d %H:%M}，{period}（Asia/Shanghai）。"
+        "回复里提到时间段、吃饭、作息时，按这个时刻说。"
     )
 
 
