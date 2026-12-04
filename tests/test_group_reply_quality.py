@@ -7,6 +7,7 @@ from atri_qq_bot.config import BotConfig
 from atri_qq_bot.group_chat import GROUP_PROMPT
 from atri_qq_bot.persona import AtriReplyEngine
 from atri_qq_bot.persona import reply_rules
+from atri_qq_bot.toolbox import ToolAnalysisResult
 from atri_qq_bot.persona.engine_context import (
     _drop_repeated_reply_parts,
     _is_repeat_request,
@@ -373,3 +374,54 @@ def test_normal_long_hd2_reply_is_not_a_history_dump() -> None:
         "穿甲 3 级，打带甲单位更合适。数据图已经给你调出来了，自己看。"
     )
     assert _looks_like_history_dump(reply) is False
+
+
+def test_group_visual_turn_keeps_real_roles(tmp_path) -> None:
+    config = BotConfig(
+        bot_qq=100000001,
+        host="127.0.0.1",
+        port=8765,
+        reply_mode="smart",
+        openai_api_key="test-key",
+        openai_base_url="https://example.test/v1",
+        openai_model="test-model",
+        temperature=0.4,
+        max_tokens=350,
+        memory_path=tmp_path / "memory.json",
+        llm_tools_enabled=False,
+    )
+    engine = AtriReplyEngine(config)
+    engine.record_bot_reply("group:1", "这张图是鸟喷的数据。")
+    captured: dict[str, object] = {}
+
+    async def fake_post(client, headers, payload):
+        captured.update(payload)
+        return {"choices": [{"message": {"content": "这是鸟喷。"}}]}
+
+    engine._post_chat_completion = fake_post
+    visual = ToolAnalysisResult(
+        category="游戏",
+        style="自然",
+        findings=["图片内容分析：鸟喷数据图"],
+        read_level="full_content",
+        visual_data=b"image",
+        visual_source="current.jpg",
+        visual_kind="image",
+    )
+    asyncio.run(
+        engine._reply_with_api(
+            "group:1",
+            "这张是啥",
+            "群友",
+            profile_id="group:1:user:10002",
+            tool_context=visual,
+            allow_reply_voice=False,
+        )
+    )
+
+    messages = captured["messages"]
+    assert any(message.get("role") == "assistant" for message in messages)
+    assert any(
+        "这张图是鸟喷的数据" in str(message.get("content") or "")
+        for message in messages
+    )
