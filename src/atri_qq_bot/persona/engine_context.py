@@ -54,8 +54,11 @@ _REPEAT_SPLIT_RE = re.compile(r"[。！？!?；;\n]+")
 _REPEAT_NOISE_RE = re.compile(r"[\s，。！？!?~～、,.；;：:…「」『』“”\"'（）()\[\]【】]+")
 _REPEAT_REQUEST_MARKERS = (
     "再说一遍",
+    "再说一次",
     "再讲一遍",
+    "再讲一次",
     "重复一遍",
+    "重复一下",
     "复述",
     "刚才说",
     "刚刚说",
