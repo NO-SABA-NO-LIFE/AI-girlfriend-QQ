@@ -222,6 +222,56 @@ class EngineReplyMixin:
                 human_pipeline = bool(
                     getattr(self.config, "human_reply_pipeline_enabled", True)
                 )
+                if (
+                    human_pipeline
+                    and self._repeats_recent_reply(
+                        conversation_id, clean_text, api_reply
+                    )
+                    and conversation_id not in self._pending_voice_requests
+                ):
+                    repeat_prompt = (
+                        "你上一条候选回复把之前已经发过的回复原样复述或拼接了。"
+                        "现在只回应本轮最新消息，保留当前话题和亚托莉口吻；"
+                        "不要重复旧回复里的句子、例子或结论，也不要解释重写过程。\n\n"
+                        f"本轮最新消息：{clean_text}\n"
+                        f"待重写：{api_reply}"
+                    )
+                    rewritten = await self._reply_with_guarded_api(
+                        conversation_id,
+                        clean_text,
+                        nickname,
+                        extra_system="\n\n".join(
+                            part for part in (strategy_system, repeat_prompt) if part
+                        ),
+                        profile_id=profile_id,
+                        profile=profile,
+                        context_profile=context_profile,
+                        iteration_decision=iteration_decision,
+                        tool_context=tool_context,
+                        reply_focus=reply_focus,
+                        allow_reply_voice=False,
+                        chat_deadline=chat_deadline,
+                        hd2_nl_allowed=hd2_nl_allowed,
+                        **request_options,
+                    )
+                    if rewritten and not self._repeats_recent_reply(
+                        conversation_id, clean_text, rewritten
+                    ):
+                        api_reply = rewritten
+                    else:
+                        trimmed = self._drop_repeated_reply_parts(
+                            conversation_id, api_reply
+                        )
+                        if trimmed and not self._repeats_recent_reply(
+                            conversation_id, clean_text, trimmed
+                        ):
+                            api_reply = trimmed
+                        else:
+                            api_reply = (
+                                "收到。"
+                                if conversation_id.startswith("group:")
+                                else "嗯，我在听。"
+                            )
                 recent_messages = (
                     self._recent_conversation_messages(
                         conversation_id,
