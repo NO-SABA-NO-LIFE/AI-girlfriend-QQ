@@ -299,12 +299,21 @@ _MORNING_MEAL_TERMS = ("早餐", "早饭")
 _MORNING_MEAL_MARKERS = ("先把", "先去", "解决")
 
 
+# 只有这些问候语出现，才能证明模型把“现在”当成了早晨。
+_MORNING_GREETING_TERMS = ("早安", "早上好", "早啊", "早晨好", "大清早")
+
+
 def _time_conflict_terms(reply_text: str, now: datetime | None = None) -> list[str]:
     current = now or _local_now()
     if 5 <= current.hour < 11:
         return []
     text = str(reply_text or "")
-    found = [term for term in _MORNING_ONLY_TERMS if term in text]
+    found: list[str] = []
+    # “起得早/这么早/来得挺早”单独出现时可能在聊别人、聊明天或聊作息，
+    # 例如 14 点回“你明天不是要起得早吗”，属正常内容。必须和早晨问候
+    # 同时出现，才说明模型真的把当前时段搞错了。
+    if any(term in text for term in _MORNING_GREETING_TERMS):
+        found.extend(term for term in _MORNING_ONLY_TERMS if term in text)
     if any(marker in text for marker in _MORNING_MEAL_MARKERS):
         found.extend(term for term in _MORNING_MEAL_TERMS if term in text)
     return found
@@ -412,7 +421,6 @@ def _scene_control_prompt(
     return render_prompt(
         "scene_control",
         scene=scene,
-        local_time=_local_now().strftime("%Y-%m-%d %H:%M"),
         emotion=emotion,
         scene_rule=scene_rule,
         lore_rule=lore_rule,

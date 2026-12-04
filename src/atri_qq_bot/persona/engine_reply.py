@@ -238,24 +238,29 @@ class EngineReplyMixin:
                         f"本轮最新消息：{clean_text}\n"
                         f"待重写：{api_reply}"
                     )
-                    rewritten = await self._reply_with_guarded_api(
-                        conversation_id,
-                        clean_text,
-                        nickname,
-                        extra_system="\n\n".join(
-                            part for part in (strategy_system, repeat_prompt) if part
-                        ),
-                        profile_id=profile_id,
-                        profile=profile,
-                        context_profile=context_profile,
-                        iteration_decision=iteration_decision,
-                        tool_context=tool_context,
-                        reply_focus=reply_focus,
-                        allow_reply_voice=False,
-                        chat_deadline=chat_deadline,
-                        hd2_nl_allowed=hd2_nl_allowed,
-                        **request_options,
-                    )
+                    # 重写失败（超时、连续乱码）不能吞掉已经拿到的回复：
+                    # 老版本只有一次调用，失败就发不出去；这里必须降级到裁剪。
+                    try:
+                        rewritten = await self._reply_with_guarded_api(
+                            conversation_id,
+                            clean_text,
+                            nickname,
+                            extra_system="\n\n".join(
+                                part for part in (strategy_system, repeat_prompt) if part
+                            ),
+                            profile_id=profile_id,
+                            profile=profile,
+                            context_profile=context_profile,
+                            iteration_decision=iteration_decision,
+                            tool_context=tool_context,
+                            reply_focus=reply_focus,
+                            allow_reply_voice=False,
+                            chat_deadline=chat_deadline,
+                            hd2_nl_allowed=hd2_nl_allowed,
+                            **request_options,
+                        )
+                    except Exception:  # noqa: BLE001
+                        rewritten = ""
                     if (
                         rewritten
                         and not self._repeats_recent_reply(
@@ -293,24 +298,27 @@ class EngineReplyMixin:
                         "只回应当前这条消息，不要解释重写过程。"
                         f"\n\n待重写：{api_reply}"
                     )
-                    repaired = await self._reply_with_guarded_api(
-                        conversation_id,
-                        clean_text,
-                        nickname,
-                        extra_system="\n\n".join(
-                            part for part in (strategy_system, time_prompt) if part
-                        ),
-                        profile_id=profile_id,
-                        profile=profile,
-                        context_profile=context_profile,
-                        iteration_decision=iteration_decision,
-                        tool_context=tool_context,
-                        reply_focus=reply_focus,
-                        allow_reply_voice=False,
-                        chat_deadline=chat_deadline,
-                        hd2_nl_allowed=hd2_nl_allowed,
-                        **request_options,
-                    )
+                    try:
+                        repaired = await self._reply_with_guarded_api(
+                            conversation_id,
+                            clean_text,
+                            nickname,
+                            extra_system="\n\n".join(
+                                part for part in (strategy_system, time_prompt) if part
+                            ),
+                            profile_id=profile_id,
+                            profile=profile,
+                            context_profile=context_profile,
+                            iteration_decision=iteration_decision,
+                            tool_context=tool_context,
+                            reply_focus=reply_focus,
+                            allow_reply_voice=False,
+                            chat_deadline=chat_deadline,
+                            hd2_nl_allowed=hd2_nl_allowed,
+                            **request_options,
+                        )
+                    except Exception:  # noqa: BLE001
+                        repaired = ""
                     if repaired and not _time_conflict_terms(repaired):
                         api_reply = repaired
                     else:
