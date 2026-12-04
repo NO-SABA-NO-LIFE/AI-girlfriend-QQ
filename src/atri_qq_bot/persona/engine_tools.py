@@ -136,17 +136,17 @@ class EngineToolsMixin:
         if conversation_id.startswith("group:"):
             messages.append({"role": "system", "content": GROUP_PROMPT})
         messages.append({"role": "system", "content": load_prompt("reply_contract")})
-        # 时间提示必须独立于工具开关：群聊里没有工具时，模型仍会看到“早安”
-        # 之类的问候并自行猜时段。固定按项目使用的 Asia/Shanghai 注入，
-        # 避免生产机时区是 UTC 时把下午说成上午。
+        # 时间提示必须独立于工具开关：群聊里没有工具时，模型仍会看到问候语并自行猜时段。
+        # 固定按 Asia/Shanghai 注入，避免生产机时区是 UTC 时把下午说成上午。
+        # 只陈述时刻，不列举“早餐/一大早”这类错误说法——4B 模型会把列举词当候选词。
         local_now = datetime.now(timezone(timedelta(hours=8)))
         messages.append(
             {
                 "role": "system",
                 "content": (
                     f"系统运行时刻：{local_now:%Y-%m-%d %H:%M:%S}（Asia/Shanghai，UTC+8）。"
-                    "这是当前真实日期与时刻。判断“现在/今天/早晚/作息/早安晚安/该不该睡”时，"
-                    "一律以此为准；群友说“早安/晚安”只是问候，不代表当前就是早晨/夜晚。"
+                    "这是当前真实日期与时刻。判断“现在/今天/早晚/作息/该不该睡”时，"
+                    "一律以此为准。"
                     "构造“最近/最新/今天”的搜索关键词时必须以此为准，"
                     "不得使用模型训练记忆里的旧年月；"
                     "历史对话可能来自更早的时间，不要把历史里的时段或话题（如昨晚说睡觉）当成当前，"

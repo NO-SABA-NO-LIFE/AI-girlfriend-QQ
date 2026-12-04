@@ -172,9 +172,13 @@ def test_time_conflict_parts_are_stripped_and_fallback_matches_period(monkeypatc
     bad = "早安。今天也来得挺早嘛，先把早餐解决了再折腾本机。"
     assert _strip_time_conflict_parts(bad) == "早安。"
     assert _time_period_fallback() == "下午好，今天也打起精神来。"
-    assert "13:36" in _time_guard_prompt()
-    assert "不要说" in _time_guard_prompt()
-    assert "早餐本身作为话题可以正常讨论" in _time_guard_prompt()
+    prompt = _time_guard_prompt()
+    assert "13:36" in prompt
+    assert "下午" in prompt
+    # 提示词里不能出现早间措辞或否定式列举：小模型会把列举词当候选词，
+    # 这正是“改完反而更分不清”的回归来源。
+    for banned in ("早餐", "早饭", "一大早", "来得挺早", "起得早", "早安", "不要说", "禁止"):
+        assert banned not in prompt
 
 
 def test_engine_replaces_morning_assumption_after_noon(tmp_path, monkeypatch) -> None:
