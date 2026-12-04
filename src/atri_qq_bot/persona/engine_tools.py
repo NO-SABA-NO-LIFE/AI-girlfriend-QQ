@@ -76,6 +76,7 @@ from .reply_rules import (
     _normalize_reply,
     _requests_serious_mode,
     _scene_control_prompt,
+    _time_guard_prompt,
 )
 from .stream_helpers import (
     apply_sse_event,
@@ -415,6 +416,8 @@ class EngineToolsMixin:
                 messages.append({"role": "system", "content": identity_context})
         if not human_pipeline and not visual_turn:
             messages.extend(self._history[conversation_id])
+        # 时段约束放在回合尾部提示之前，既靠近当前回合，又不挤占说话人边界与视觉证据的位置。
+        messages.append({"role": "system", "content": _time_guard_prompt()})
         if tool_context is not None:
             messages.append({"role": "system", "content": tool_context.prompt_context()})
         if not visual_turn:
