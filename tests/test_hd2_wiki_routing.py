@@ -84,15 +84,21 @@ class FakeArsenal:
         self,
         canonical: str = "RL-77 空爆火箭弹发射器",
         name_en: str = "RL-77 Airburst Rocket Launcher",
+        item_id: str = "rl-77-airburst-rocket-launcher",
     ) -> None:
         self.canonical = canonical
         self.name_en = name_en
+        self.item_id = item_id
 
     def has_local_alias(self, query: str) -> bool:
         return True
 
     def resolve_alias(self, query: str) -> dict[str, Any] | None:
-        return {"nameZh": self.canonical, "nameEn": self.name_en}
+        return {
+            "id": self.item_id,
+            "nameZh": self.canonical,
+            "nameEn": self.name_en,
+        }
 
 
 def _page(title: str, extract: str, url: str | None = None) -> dict[str, Any]:
@@ -544,3 +550,28 @@ def test_alias_falls_back_to_english_title_when_zh_title_misses() -> None:
     assert "shotgun" in msg
     assert zh.page_calls == ["SG-225SP 千发百中“破裂者”"]
     assert en.page_calls == ["SG-225SP Breaker Spray&Pray"]
+
+
+def test_alias_prefers_reviewed_local_name_over_catalog_name(monkeypatch) -> None:
+    # 目录 nameZh 是机器译名“弥漫与祷告的‘破裂者’”，Wiki 没有这个标题；
+    # 审核过的本地名“SG-225SP 千发百中‘破裂者’”才对应中文页面。
+    monkeypatch.setattr(
+        services,
+        "load_local_names",
+        lambda: {"sg-225sp-breaker-spray-pray": "SG-225SP 千发百中“破裂者”"},
+    )
+    svc = _make_service(
+        wiki_client=FakeWiki(),
+        wiki_zh_client=FakeWiki(base="https://helldivers.wiki.gg/zh"),
+        arsenal_client=FakeArsenal(
+            canonical="弥漫与祷告的“破裂者”",
+            name_en="SG-225SP Breaker Spray&Pray",
+            item_id="sg-225sp-breaker-spray-pray",
+        ),
+    )
+
+    candidates = asyncio.run(svc._wiki_alias_candidates("鸟喷"))
+
+    assert candidates[0] == "SG-225SP 千发百中“破裂者”"
+    assert "弥漫与祷告的“破裂者”" in candidates
+    assert "SG-225SP Breaker Spray&Pray" in candidates
