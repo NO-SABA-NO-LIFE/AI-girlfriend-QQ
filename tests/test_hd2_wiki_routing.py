@@ -80,14 +80,19 @@ class FakeArsenal:
 
     available = True
 
-    def __init__(self, canonical: str = "RL-77 空爆火箭弹发射器") -> None:
+    def __init__(
+        self,
+        canonical: str = "RL-77 空爆火箭弹发射器",
+        name_en: str = "RL-77 Airburst Rocket Launcher",
+    ) -> None:
         self.canonical = canonical
+        self.name_en = name_en
 
     def has_local_alias(self, query: str) -> bool:
         return True
 
     def resolve_alias(self, query: str) -> dict[str, Any] | None:
-        return {"nameZh": self.canonical, "nameEn": "RL-77 Airburst Rocket Launcher"}
+        return {"nameZh": self.canonical, "nameEn": self.name_en}
 
 
 def _page(title: str, extract: str, url: str | None = None) -> dict[str, Any]:
@@ -513,3 +518,29 @@ def test_guard_respects_removal_table_updates(monkeypatch: pytest.MonkeyPatch) -
 
     assert "恢复的词条" in _run(svc.get_wiki_message("火连喷"))
     assert zh.page_calls == ["火连喷"]
+
+
+def test_alias_falls_back_to_english_title_when_zh_title_misses() -> None:
+    # 中文名不是 Wiki 标题时（鸟喷这类俗称），继续用英文名找页面，
+    # 不能直接拿俗称去撞搜索，最后吐一堆无关条目。
+    zh = FakeWiki(base="https://helldivers.wiki.gg/zh")
+    en = FakeWiki(
+        direct=_page(
+            "SG-225SP Breaker Spray&Pray",
+            "Breaker Spray&Pray is a shotgun.",
+        )
+    )
+    svc = _make_service(
+        wiki_client=en,
+        wiki_zh_client=zh,
+        arsenal_client=FakeArsenal(
+            "SG-225SP 千发百中“破裂者”",
+            "SG-225SP Breaker Spray&Pray",
+        ),
+    )
+
+    msg = _run(svc.get_wiki_message("鸟喷"))
+
+    assert "shotgun" in msg
+    assert zh.page_calls == ["SG-225SP 千发百中“破裂者”"]
+    assert en.page_calls == ["SG-225SP Breaker Spray&Pray"]
