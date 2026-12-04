@@ -298,8 +298,9 @@ class EngineToolsMixin:
                     )
         recent_private: list[dict[str, str]] = []
         if not conversation_id.startswith("group:"):
-            # 视觉轮不再不对称地只剔除 assistant：窗口内 user/assistant 成对保留以
-            # 维持连贯，窗口外的陈旧对话整体剔除，避免识图被旧情绪带偏。
+            # 私聊保留真实 user/assistant 轮次：代词、省略表达和“刚才那串数字”
+            # 这类承接全靠它，group 那套 transcript 化会削弱多轮指代。
+            # 旧回复里的历史拼接坏样本由 _recent_conversation_messages 过滤。
             recent_private = self._recent_conversation_messages(
                 conversation_id,
                 current_user_text=user_text,
@@ -320,6 +321,7 @@ class EngineToolsMixin:
                             "先判断当前消息是在继续、修改还是纠正上一轮；能从历史确定对象时直接承接，"
                             "不要再次索要你自己刚发过的数字、文字、选项或文件名。"
                             "当前目标必须跟随最新一轮用户要求更新，已被否定的旧方向不得继续。"
+                            "旧回复只用于承接，不要原样复述或拼接后重发。"
                         ),
                     }
                 )
