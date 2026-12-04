@@ -589,9 +589,14 @@ def test_reply_with_api_time_hint_guides_daily_time_awareness(monkeypatch) -> No
         if message.get("role") == "system"
     ]
     time_hint = next(text for text in system_texts if "系统运行时刻" in text)
-    assert "该不该睡" in time_hint
     assert "历史对话可能来自更早的时间" in time_hint
     assert "跨过午夜即为新的一天" in time_hint
+
+    # 回复里的时段判断交给更靠近当前回合的 _time_guard_prompt，
+    # 它必须覆盖作息与睡眠，而不是依赖角落里的搜索用时间提示。
+    period_hint = next(text for text in system_texts if "当前时刻" in text)
+    assert "作息" in period_hint
+    assert "睡不睡" in period_hint
 
 
 def test_reply_with_api_supports_two_sequential_tool_rounds(monkeypatch) -> None:

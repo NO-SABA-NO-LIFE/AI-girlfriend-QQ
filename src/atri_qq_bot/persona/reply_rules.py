@@ -282,7 +282,7 @@ def _time_guard_prompt(now: datetime | None = None) -> str:
     period = _day_period(current.hour)
     return (
         f"当前时刻：{current:%Y-%m-%d %H:%M}，{period}（Asia/Shanghai）。"
-        "回复里提到时间段、吃饭、作息时，按这个时刻说。"
+        "回复里提到时间段、吃饭、作息、睡不睡时，按这个时刻说。"
     )
 
 

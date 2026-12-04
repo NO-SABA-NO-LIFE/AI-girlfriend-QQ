@@ -222,3 +222,33 @@ def test_breakfast_as_topic_after_noon_is_not_forced_out(monkeypatch) -> None:
     monkeypatch.setattr(reply_rules, "_local_now", lambda: AFTERNOON)
 
     assert _time_conflict_terms("你问早餐啊，我早上吃了面包。") == []
+
+
+def test_private_chat_also_replaces_morning_assumption(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(reply_rules, "_local_now", lambda: AFTERNOON)
+    config = BotConfig(
+        bot_qq=100000001,
+        host="127.0.0.1",
+        port=8765,
+        reply_mode="smart",
+        openai_api_key="test-key",
+        openai_base_url="https://example.test/v1",
+        openai_model="test-model",
+        temperature=0.4,
+        max_tokens=350,
+        memory_path=tmp_path / "memory.json",
+        llm_tools_enabled=False,
+        human_reply_pipeline_enabled=False,
+    )
+    engine = AtriReplyEngine(config)
+    monkeypatch.setattr(engine, "_needs_rewrite", lambda *args, **kwargs: False)
+
+    async def fake_guarded_api(*args, **kwargs):
+        return "早安。今天也来得挺早嘛，先把早餐解决了再折腾本机。"
+
+    monkeypatch.setattr(engine, "_reply_with_guarded_api", fake_guarded_api)
+    reply = asyncio.run(
+        engine.reply("private:10001", "早安", nickname="NO SABA NO LIFE")
+    )
+
+    assert reply == "下午好，今天也打起精神来。"

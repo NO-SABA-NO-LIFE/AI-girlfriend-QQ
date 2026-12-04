@@ -283,10 +283,8 @@ class EngineReplyMixin:
                     # 出错的那几句，最差退回一句和当前时段一致的问候。
                     time_prompt = (
                         _time_guard_prompt()
-                        + "\n\n候选回复出现了只属于早晨的说法："
-                        + "、".join(time_terms)
-                        + "。请按当前真实时刻重写，只回应当前这条消息；"
-                        "不要提早餐、早饭、一大早、来得早或早起，也不要解释重写过程。"
+                        + "\n\n候选回复把当前时段判断错了。请按上面的真实时刻重写，"
+                        "只回应当前这条消息，不要解释重写过程。"
                         f"\n\n待重写：{api_reply}"
                     )
                     repaired = await self._reply_with_guarded_api(
