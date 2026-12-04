@@ -45,7 +45,8 @@ def test_pilot_asset_is_offline_and_full(monkeypatch):
 
     assert len(names) == 10
     assert len(keys) == len(bundle.candidates) == 28
-    assert len(bundle.legacy_missing_names) == 87
+    assert len(bundle.legacy_missing_names) == 86
+    assert "sg-225sp-breaker-spray-pray" not in bundle.legacy_missing_names
     assert len(bundle.deferred_legacy_ids) == 185
     assert all(row.display_name == names[row.entity_id] for row in bundle.candidates)
     assert names["sg-225sp-breaker-spray-pray"] == "SG-225SP 千发百中“破裂者”"

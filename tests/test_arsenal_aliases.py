@@ -19,6 +19,8 @@ def test_local_aliases_cover_common_hd2_nicknames() -> None:
     assert "飞鹰空爆" in aliases["eagle-cluster-bomb"]
     assert "飞鹰集束" in aliases["eagle-cluster-bomb"]
     assert "飞鹰500" in aliases["eagle-500kg-bomb"]
+    assert "补包" in aliases["b-1-supply-pack"]
+    assert "传包" in aliases["lift-182-warp-pack"]
 
 
 def test_poison_mine_and_gas_grenade_aliases_are_split() -> None:
