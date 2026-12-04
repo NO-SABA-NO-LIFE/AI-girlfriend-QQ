@@ -1449,15 +1449,19 @@ class HelldiversService:
             return []
         if not isinstance(item, dict):
             return []
+        # 目录里的 nameZh 可能是机器译名（如 SG-225SP 的“弥漫与祷告的
+        # ‘破裂者’”），不是 Wiki 的中文标题；审核过的本地中文名优先。
+        item_id = str(item.get("id") or "").removeprefix("dionatha:")
+        local_name = load_local_names().get(item_id, "").strip()
         names: list[str] = []
-        for field in ("nameZh", "nameEn"):
-            name = str(item.get(field) or "").strip()
-            if (
-                name
-                and name.casefold() != query.casefold()
-                and name not in names
-            ):
-                names.append(name)
+        seen: set[str] = set()
+        for name in (local_name, item.get("nameZh"), item.get("nameEn")):
+            name = str(name or "").strip()
+            key = name.casefold()
+            if not name or key in seen or key == query.casefold():
+                continue
+            seen.add(key)
+            names.append(name)
         return names
 
     def _wiki_client_for_query(self, query: str) -> WikiClient | None:
