@@ -1453,18 +1453,37 @@ class HelldiversService:
         # ‘破裂者’”），不是 Wiki 的中文标题；审核过的本地中文名优先。
         item_id = str(item.get("id") or "").removeprefix("dionatha:")
         local_name = load_local_names().get(item_id, "").strip()
+        model = str(item.get("model") or "").strip()
         names: list[str] = []
         seen: set[str] = set()
-        for name in (local_name, item.get("nameZh"), item.get("nameEn")):
+        # Wiki 标题在型号和中文名之间通常有空格；目录里可能写成
+        # “40-K热熔枪”“A-35“侦察者””，这里补一个带空格的候选。
+        spaced: list[str] = []
+        for name in (local_name, item.get("nameZh")):
+            text = str(name or "").strip()
+            if not model or not text.casefold().startswith(model.casefold()):
+                continue
+            rest = text[len(model):]
+            if rest and (
+                rest[0] in "“\"「『" or "\u3400" <= rest[0] <= "\u9fff"
+            ):
+                spaced.append(f"{model} {rest.lstrip()}")
+        for name in (local_name, *spaced, item.get("nameZh"), item.get("nameEn")):
             name = str(name or "").strip()
             key = name.casefold()
-            if not name or key in seen or key == query.casefold():
+            if not name or key in seen:
                 continue
             seen.add(key)
             names.append(name)
         return names
 
-    def _wiki_client_for_query(self, query: str) -> WikiClient | None:
+    def _wiki_client_for_query(
+        self, query: str, *, prefer_zh: bool = False
+    ) -> WikiClient | None:
+        # 中文 Wiki 的条目标题不一定含汉字（如 AX/ARC-3 K-9）；只要是从
+        # 本目录解析出的候选，就先走中文站，不能按标题字符集直接判英文站。
+        if prefer_zh and self.wiki_zh_client is not None:
+            return self.wiki_zh_client
         if contains_cjk(query):
             return self.wiki_zh_client
         return self.wiki_client
@@ -1480,8 +1499,11 @@ class HelldiversService:
         if not allow_lookup:
             return None
         candidates = [*aliases, query]
+        alias_set = set(aliases)
         for candidate in dict.fromkeys(candidates):
-            client = self._wiki_client_for_query(candidate)
+            client = self._wiki_client_for_query(
+                candidate, prefer_zh=candidate in alias_set
+            )
             if client is None:
                 continue
             try:
@@ -1518,7 +1540,7 @@ class HelldiversService:
         if not allow_lookup:
             return format_wiki_search_results(query, [])
         for candidate in candidates:
-            client = self._wiki_client_for_query(candidate)
+            client = self._wiki_client_for_query(candidate, prefer_zh=True)
             if client is None:
                 continue
             try:
@@ -1526,7 +1548,28 @@ class HelldiversService:
                     client,
                     candidate,
                     full=full,
-                    translate=self.translate_wiki and not contains_cjk(candidate),
+                    translate=(
+                        self.translate_wiki
+                        and client is self.wiki_client
+                        and not contains_cjk(candidate)
+                    ),
+                    note=f"（已按俗称解析为：{candidate}）",
+                )
+                if status == "hit":
+                    return text
+            except (TypeError, ValueError, OSError, AttributeError) as exc:
+                logger.warning(f"[HD2] wiki alias lookup error ({candidate}): {exc}")
+
+        # 中文站优先没命中时，再用英文站试非中文候选（如 SG-225SP 的英文名）。
+        for candidate in candidates:
+            if contains_cjk(candidate) or self.wiki_client is None:
+                continue
+            try:
+                status, text = await self._wiki_lookup(
+                    self.wiki_client,
+                    candidate,
+                    full=full,
+                    translate=self.translate_wiki,
                     note=f"（已按俗称解析为：{candidate}）",
                 )
                 if status == "hit":

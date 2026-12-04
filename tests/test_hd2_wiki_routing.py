@@ -192,7 +192,11 @@ def test_alias_falls_back_to_raw_query_when_official_title_misses() -> None:
     msg = _run(svc.get_wiki_message("空爆"))
 
     assert "原名命中的正文" in msg
-    assert zh.page_calls == ["RL-77 空爆火箭弹发射器", "空爆"]
+    assert zh.page_calls == [
+        "RL-77 空爆火箭弹发射器",
+        "RL-77 Airburst Rocket Launcher",
+        "空爆",
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -548,7 +552,10 @@ def test_alias_falls_back_to_english_title_when_zh_title_misses() -> None:
     msg = _run(svc.get_wiki_message("鸟喷"))
 
     assert "shotgun" in msg
-    assert zh.page_calls == ["SG-225SP 千发百中“破裂者”"]
+    assert zh.page_calls == [
+        "SG-225SP 千发百中“破裂者”",
+        "SG-225SP Breaker Spray&Pray",
+    ]
     assert en.page_calls == ["SG-225SP Breaker Spray&Pray"]
 
 
@@ -575,3 +582,25 @@ def test_alias_prefers_reviewed_local_name_over_catalog_name(monkeypatch) -> Non
     assert candidates[0] == "SG-225SP 千发百中“破裂者”"
     assert "弥漫与祷告的“破裂者”" in candidates
     assert "SG-225SP Breaker Spray&Pray" in candidates
+
+
+def test_latin_title_still_uses_chinese_wiki_when_alias_resolved() -> None:
+    # 中文 Wiki 的页面标题可以是拉丁字母（AX/ARC-3 K-9），但正文是中文；
+    # 不能因为标题没有汉字就直接去英文站。
+    zh = FakeWiki(
+        base="https://helldivers.wiki.gg/zh",
+        direct=_page("AX/ARC-3 K-9", "AX/ARC-3 K-9是一种背包战略配备。"),
+    )
+    en = FakeWiki(
+        direct=_page("AX/ARC-3 K-9", "AX/ARC-3 K-9 is a backpack stratagem.")
+    )
+    svc = _make_service(
+        wiki_client=en,
+        wiki_zh_client=zh,
+        arsenal_client=FakeArsenal("“护卫犬”K-9", "AX/ARC-3 K-9"),
+    )
+
+    msg = _run(svc.get_wiki_message("AX/ARC-3 K-9"))
+
+    assert "背包战略配备" in msg
+    assert en.page_calls == []
