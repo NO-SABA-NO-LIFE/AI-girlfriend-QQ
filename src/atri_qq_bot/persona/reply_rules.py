@@ -343,24 +343,29 @@ _HISTORY_DUMP_GREETINGS = (
     "早啊",
 )
 _CLOCK_CLAIM_RE = re.compile(
-    r"(?:上午|中午|下午|晚上|深夜)?"
-    r"(?:[0-9]{1,2}|十[一二]?|[一二三四五六七八九两])"
-    r"点(?:[0-9]{1,2}分|半)?"
+    r"(?:上午|中午|下午|晚上|深夜|凌晨|早上)\s*"
+    r"(?:[0-9]{1,2}|十[一二]?|[一二三四五六七八九两])\s*点"
+    r"|[0-9]{1,2}\s*点\s*(?:[0-9]{1,2}\s*分|半)"
 )
 
 
 def _looks_like_history_dump(reply_text: str) -> bool:
     """识别把多段旧回复、多个时间点和问候拼在一起的超长回复。
 
-    这类回复往往超出正常单轮长度，并复述多个历史时段；仅靠“与最近几条
-    旧回复的相似度”会漏检，因此再加一层结构特征判断。
+    只认“带时段前缀的点”或“X点X分/点半”，避免把“一点心意”“地点”
+    “重点”误当成时间点；正常聊作息即使出现两三个时段也不会命中。
     """
     text = re.sub(r"\s+", "", str(reply_text or ""))
     if len(text) < 100:
         return False
     greetings = sum(text.count(word) for word in _HISTORY_DUMP_GREETINGS)
     clock_claims = len(_CLOCK_CLAIM_RE.findall(text))
-    return greetings >= 3 or clock_claims >= 2
+    if greetings >= 3:
+        return True
+    # 只有“多个问候 + 多个时段”这一种组合才判拼接。单纯出现多个时间点
+    # 可能是正常聊作息，误杀会把它替换成兜底句，代价远大于漏检；
+    # 无问候的旧回复拼接由 _reply_repeats_recent 的句子级匹配兜底。
+    return greetings >= 2 and clock_claims >= 2
 
 
 def _scene_control_prompt(
