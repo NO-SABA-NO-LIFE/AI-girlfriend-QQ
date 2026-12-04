@@ -38,6 +38,10 @@ from .reply_rules import (
     _needs_comfort_repair_mode,
     _requests_serious_mode,
     _rewrite_instruction,
+    _strip_time_conflict_parts,
+    _time_conflict_terms,
+    _time_guard_prompt,
+    _time_period_fallback,
 )
 
 
@@ -272,6 +276,47 @@ class EngineReplyMixin:
                                 if conversation_id.startswith("group:")
                                 else "嗯，我在听。"
                             )
+                time_terms = _time_conflict_terms(api_reply)
+                if time_terms and conversation_id not in self._pending_voice_requests:
+                    # 小模型会把“早安”直接当成当前是早晨；这里做确定性兜底，
+                    # 不能只靠提示词。先让它按真实时刻重写，仍不合格就删掉
+                    # 出错的那几句，最差退回一句和当前时段一致的问候。
+                    time_prompt = (
+                        _time_guard_prompt()
+                        + "\n\n候选回复出现了只属于早晨的说法："
+                        + "、".join(time_terms)
+                        + "。请按当前真实时刻重写，只回应当前这条消息；"
+                        "不要提早餐、早饭、一大早、来得早或早起，也不要解释重写过程。"
+                        f"\n\n待重写：{api_reply}"
+                    )
+                    repaired = await self._reply_with_guarded_api(
+                        conversation_id,
+                        clean_text,
+                        nickname,
+                        extra_system="\n\n".join(
+                            part for part in (strategy_system, time_prompt) if part
+                        ),
+                        profile_id=profile_id,
+                        profile=profile,
+                        context_profile=context_profile,
+                        iteration_decision=iteration_decision,
+                        tool_context=tool_context,
+                        reply_focus=reply_focus,
+                        allow_reply_voice=False,
+                        chat_deadline=chat_deadline,
+                        hd2_nl_allowed=hd2_nl_allowed,
+                        **request_options,
+                    )
+                    if repaired and not _time_conflict_terms(repaired):
+                        api_reply = repaired
+                    else:
+                        trimmed_time = _strip_time_conflict_parts(api_reply)
+                        if len(trimmed_time) >= 6 and not _time_conflict_terms(
+                            trimmed_time
+                        ):
+                            api_reply = trimmed_time
+                        else:
+                            api_reply = _time_period_fallback()
                 recent_messages = (
                     self._recent_conversation_messages(
                         conversation_id,

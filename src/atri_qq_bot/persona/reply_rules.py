@@ -254,6 +254,82 @@ def _strip_english_reasoning_runs(text: str) -> str:
     return cleaned.strip()
 
 
+def _local_now() -> datetime:
+    """返回项目统一时区的当前时刻，供时段判断使用。"""
+    return datetime.now(timezone(timedelta(hours=8)))
+
+
+def _day_period(hour: int) -> str:
+    if 5 <= hour < 11:
+        return "早上"
+    if 11 <= hour < 13:
+        return "中午"
+    if 13 <= hour < 18:
+        return "下午"
+    if 18 <= hour < 23:
+        return "晚上"
+    return "深夜"
+
+
+def _time_guard_prompt(now: datetime | None = None) -> str:
+    """紧贴当前用户消息的时段约束，优先于问候语带来的时段联想。"""
+    current = now or _local_now()
+    period = _day_period(current.hour)
+    return (
+        f"当前真实时刻：{current:%Y-%m-%d %H:%M}（{period}，Asia/Shanghai）。"
+        "群友说“早安/晚安”只是问候，不代表现在真的是早上或晚上。"
+        "回复涉及时段、早餐、早起、作息、该不该睡时，必须服从这个时刻。"
+        "现在是中午、下午、晚上或深夜时，不要说“一大早”“来得挺早”“这么早”“起得早”，"
+        "也不要说自己“还没吃早饭”“先把早餐解决”；早餐本身作为话题可以正常讨论。"
+    )
+
+
+# 只在“此刻是早晨”时才能成立的说法；中午之后出现说明模型被问候语带偏了。
+_MORNING_ONLY_TERMS = (
+    "一大早",
+    "来得挺早",
+    "这么早",
+    "起得早",
+)
+
+# 早/午饭本身可以正常讨论，只有“还没吃、先解决”这类句子才暴露当前时段判断。
+_MORNING_MEAL_TERMS = ("早餐", "早饭")
+_MORNING_MEAL_MARKERS = ("先把", "先去", "解决")
+
+
+def _time_conflict_terms(reply_text: str, now: datetime | None = None) -> list[str]:
+    current = now or _local_now()
+    if 5 <= current.hour < 11:
+        return []
+    text = str(reply_text or "")
+    found = [term for term in _MORNING_ONLY_TERMS if term in text]
+    if any(marker in text for marker in _MORNING_MEAL_MARKERS):
+        found.extend(term for term in _MORNING_MEAL_TERMS if term in text)
+    return found
+
+
+def _strip_time_conflict_parts(reply_text: str, now: datetime | None = None) -> str:
+    current = now or _local_now()
+    terms = _time_conflict_terms(reply_text, current)
+    if not terms:
+        return reply_text
+    parts = re.split(r"(?<=[。！？!?；;\n])", str(reply_text or ""))
+    kept = [part for part in parts if not any(term in part for term in terms)]
+    return "".join(kept).strip()
+
+
+def _time_period_fallback(now: datetime | None = None) -> str:
+    period = _day_period((now or _local_now()).hour)
+    mapping = {
+        "早上": "早上好，今天也打起精神来。",
+        "中午": "中午好，先把饭吃了再折腾别的。",
+        "下午": "下午好，今天也打起精神来。",
+        "晚上": "晚上好，别把自己折腾太晚。",
+        "深夜": "这么晚还没睡？早点休息吧。",
+    }
+    return mapping[period]
+
+
 def _scene_control_prompt(
     conversation_id: str,
     user_text: str,
@@ -298,7 +374,7 @@ def _scene_control_prompt(
     return render_prompt(
         "scene_control",
         scene=scene,
-        local_time=datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M"),
+        local_time=_local_now().strftime("%Y-%m-%d %H:%M"),
         emotion=emotion,
         scene_rule=scene_rule,
         lore_rule=lore_rule,
