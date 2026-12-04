@@ -332,6 +332,37 @@ def _time_period_fallback(now: datetime | None = None) -> str:
     return mapping[period]
 
 
+_HISTORY_DUMP_GREETINGS = (
+    "早上好",
+    "早安",
+    "午安",
+    "晚安",
+    "下午好",
+    "中午好",
+    "晚上好",
+    "早啊",
+)
+_CLOCK_CLAIM_RE = re.compile(
+    r"(?:上午|中午|下午|晚上|深夜)?"
+    r"(?:[0-9]{1,2}|十[一二]?|[一二三四五六七八九两])"
+    r"点(?:[0-9]{1,2}分|半)?"
+)
+
+
+def _looks_like_history_dump(reply_text: str) -> bool:
+    """识别把多段旧回复、多个时间点和问候拼在一起的超长回复。
+
+    这类回复往往超出正常单轮长度，并复述多个历史时段；仅靠“与最近几条
+    旧回复的相似度”会漏检，因此再加一层结构特征判断。
+    """
+    text = re.sub(r"\s+", "", str(reply_text or ""))
+    if len(text) < 100:
+        return False
+    greetings = sum(text.count(word) for word in _HISTORY_DUMP_GREETINGS)
+    clock_claims = len(_CLOCK_CLAIM_RE.findall(text))
+    return greetings >= 3 or clock_claims >= 2
+
+
 def _scene_control_prompt(
     conversation_id: str,
     user_text: str,

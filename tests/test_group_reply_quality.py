@@ -13,6 +13,7 @@ from atri_qq_bot.persona.engine_context import (
     _reply_repeats_recent,
 )
 from atri_qq_bot.persona.reply_rules import (
+    _looks_like_history_dump,
     _strip_time_conflict_parts,
     _time_conflict_terms,
     _time_guard_prompt,
@@ -252,3 +253,123 @@ def test_private_chat_also_replaces_morning_assumption(tmp_path, monkeypatch) ->
     )
 
     assert reply == "下午好，今天也打起精神来。"
+
+
+def test_repetition_detection_uses_persisted_history_after_restart(tmp_path) -> None:
+    config = BotConfig(
+        bot_qq=100000001,
+        host="127.0.0.1",
+        port=8765,
+        reply_mode="smart",
+        openai_api_key="test-key",
+        openai_base_url="https://example.test/v1",
+        openai_model="test-model",
+        temperature=0.4,
+        max_tokens=350,
+        memory_path=tmp_path / "memory.json",
+        llm_tools_enabled=False,
+    )
+    engine = AtriReplyEngine(config)
+    for old in OLD_REPLIES:
+        engine.record_bot_reply("group:1", old)
+    # 模拟服务重启：内存里的 recent_replies 清空，落盘历史仍在。
+    engine._recent_replies.clear()
+
+    dump = f"{OLD_REPLIES[0]}{OLD_REPLIES[1]}早啊，今天终于舍得冒泡啦？"
+    assert engine._repeats_recent_reply("group:1", "哎呀，是我睡糊涂了", dump) is True
+
+
+def test_group_history_is_injected_as_transcript_not_assistant_turns(tmp_path) -> None:
+    config = BotConfig(
+        bot_qq=100000001,
+        host="127.0.0.1",
+        port=8765,
+        reply_mode="smart",
+        openai_api_key="test-key",
+        openai_base_url="https://example.test/v1",
+        openai_model="test-model",
+        temperature=0.4,
+        max_tokens=350,
+        memory_path=tmp_path / "memory.json",
+        llm_tools_enabled=False,
+    )
+    engine = AtriReplyEngine(config)
+    engine.record_bot_reply("group:1", "旧回复：电喷是中型穿甲，穿甲三级。")
+    captured: dict[str, object] = {}
+
+    async def fake_post(client, headers, payload):
+        captured.update(payload)
+        return {"choices": [{"message": {"content": "在。"}}]}
+
+    engine._post_chat_completion = fake_post
+    asyncio.run(
+        engine._reply_with_api(
+            "group:1",
+            "@亚托莉 在吗",
+            "群友",
+            profile_id="group:1:user:10002",
+            allow_reply_voice=False,
+        )
+    )
+
+    messages = captured["messages"]
+    assert all(message.get("role") != "assistant" for message in messages)
+    assert any(
+        "旧回复：电喷是中型穿甲" in str(message.get("content") or "")
+        for message in messages
+    )
+
+
+def test_engine_strips_persisted_history_dump_after_restart(tmp_path, monkeypatch) -> None:
+    config = BotConfig(
+        bot_qq=100000001,
+        host="127.0.0.1",
+        port=8765,
+        reply_mode="smart",
+        openai_api_key="test-key",
+        openai_base_url="https://example.test/v1",
+        openai_model="test-model",
+        temperature=0.4,
+        max_tokens=350,
+        memory_path=tmp_path / "memory.json",
+        llm_tools_enabled=False,
+        human_reply_pipeline_enabled=True,
+    )
+    engine = AtriReplyEngine(config)
+    for old in OLD_REPLIES:
+        engine.record_bot_reply("group:1", old)
+    engine._recent_replies.clear()
+
+    dump = f"{OLD_REPLIES[0]}{OLD_REPLIES[1]}早啊，今天终于舍得冒泡啦？"
+
+    async def fake_guarded_api(*args, **kwargs):
+        return dump
+
+    monkeypatch.setattr(engine, "_reply_with_guarded_api", fake_guarded_api)
+    reply = asyncio.run(
+        engine.reply("group:1", "哎呀，是我睡糊涂了", nickname="群友")
+    )
+
+    assert "猫粮再贵" not in reply
+    assert "小鱿鱼主打便宜" not in reply
+    assert reply.strip()
+
+
+def test_history_dump_is_detected_by_structure() -> None:
+    dump = (
+        "早啊。今天终于舍得冒泡啦？昨晚不会又熬到很晚吧。"
+        "现在是晚上 11 点 11 分，星期四。你还没睡呀？"
+        "电喷 ARC-12“雷霆”是中型穿甲，也就是穿甲 3 级。"
+        "早上好？都下午两点了，你这“早上”也太长了吧。"
+        "笨蛋，睡糊涂也不是什么大罪过啦。"
+    )
+    assert _looks_like_history_dump(dump) is True
+
+
+def test_normal_long_hd2_reply_is_not_a_history_dump() -> None:
+    reply = (
+        "鸟喷“破裂者（SG-225）”是轻型穿甲，也就是穿甲 2 级，高燃版也一样。"
+        "打虫群和轻甲目标够用；要说更稳的，电喷 ARC-12“雷霆”是中型穿甲，"
+        "穿甲 3 级，打带甲单位更合适。数据图已经给你调出来了，自己看。"
+    )
+    assert _looks_like_history_dump(reply) is False

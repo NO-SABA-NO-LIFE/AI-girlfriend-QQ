@@ -351,10 +351,12 @@ class EngineToolsMixin:
                 }
             )
         if conversation_id.startswith("group:"):
-            recent_context = self._recent_conversation_messages(
+            # 群聊历史只以“记录文本”给模型看，不按 assistant 角色逐条喂入。
+            # 小模型看到一串 assistant 消息会把它们当续写模板，原样拼接旧回复；
+            # 私聊仍保留真实 user/assistant 消息，用于代词和上一轮承接。
+            recent_context = self._recent_conversation_context(
                 conversation_id,
                 current_user_text=user_text,
-                include_assistant=True,
                 within_seconds=(
                     int(getattr(self.config, "visual_history_window_seconds", 1800))
                     if visual_turn
@@ -366,15 +368,12 @@ class EngineToolsMixin:
                     {
                         "role": "system",
                         "content": (
-                            "接下来是最近群聊的实际 user/assistant 消息，只用于理解正在延续的话题。"
-                            "user 消息已带群友昵称；assistant 是你此前实际发出的内容，"
-                            "不要把自己的建议归给群友。旧回复只用于理解上下文，"
-                            "不要原样复述或拼接后重发；当前只回答最新一条点名/艾特你的内容，"
-                            "此前已经答过的话题不要重新回答，除非对方明确追问。"
+                            "以下是最近群聊的记录，只用于理解正在延续的话题，"
+                            "不是让你续写的内容，也不要复述其中的句子：\n"
+                            + recent_context
                         ),
                     }
                 )
-                messages.extend(recent_context)
             messages.append(
                 {
                     "role": "system",
