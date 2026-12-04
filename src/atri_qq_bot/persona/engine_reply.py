@@ -35,6 +35,7 @@ from .reply_fallbacks import (
 from .reply_rules import (
     _is_distress,
     _is_serious_only_message,
+    _looks_like_history_dump,
     _needs_comfort_repair_mode,
     _requests_serious_mode,
     _rewrite_instruction,
@@ -226,13 +227,10 @@ class EngineReplyMixin:
                 human_pipeline = bool(
                     getattr(self.config, "human_reply_pipeline_enabled", True)
                 )
-                if (
-                    human_pipeline
-                    and self._repeats_recent_reply(
-                        conversation_id, clean_text, api_reply
-                    )
-                    and conversation_id not in self._pending_voice_requests
-                ):
+                repeat_like = self._repeats_recent_reply(
+                    conversation_id, clean_text, api_reply
+                ) or _looks_like_history_dump(api_reply)
+                if repeat_like and conversation_id not in self._pending_voice_requests:
                     repeat_prompt = (
                         "你上一条候选回复把之前已经发过的回复原样复述或拼接了。"
                         "现在只回应本轮最新消息，保留当前话题和亚托莉口吻；"
@@ -258,16 +256,24 @@ class EngineReplyMixin:
                         hd2_nl_allowed=hd2_nl_allowed,
                         **request_options,
                     )
-                    if rewritten and not self._repeats_recent_reply(
-                        conversation_id, clean_text, rewritten
+                    if (
+                        rewritten
+                        and not self._repeats_recent_reply(
+                            conversation_id, clean_text, rewritten
+                        )
+                        and not _looks_like_history_dump(rewritten)
                     ):
                         api_reply = rewritten
                     else:
                         trimmed = self._drop_repeated_reply_parts(
                             conversation_id, api_reply
                         )
-                        if trimmed and not self._repeats_recent_reply(
-                            conversation_id, clean_text, trimmed
+                        if (
+                            trimmed
+                            and not self._repeats_recent_reply(
+                                conversation_id, clean_text, trimmed
+                            )
+                            and not _looks_like_history_dump(trimmed)
                         ):
                             api_reply = trimmed
                         else:

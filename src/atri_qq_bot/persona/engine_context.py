@@ -38,6 +38,7 @@ from .reply_rules import (
     _has_specific_support_move,
     _has_stance,
     _is_correction,
+    _looks_like_history_dump,
     _is_deflecting_answer,
     _is_distress,
     _needs_direct_answer,
@@ -188,9 +189,11 @@ class EngineContextMixin:
         *,
         current_user_text: str = "",
         limit: int = 12,
+        within_seconds: float | None = None,
     ) -> str:
         lines: list[str] = []
         entries = self.memory.recent_history(conversation_id, limit=limit + 3)
+        current_now = time.time()
         skipped_current = False
         selected: list[dict[str, Any]] = []
         for entry in reversed(entries):
@@ -200,6 +203,8 @@ class EngineContextMixin:
             if is_memory_pollution_text(text):
                 continue
             role = entry.get("role")
+            if role == "assistant" and _looks_like_history_dump(text):
+                continue
             if (
                 not skipped_current
                 and role == "user"
@@ -209,12 +214,18 @@ class EngineContextMixin:
             ):
                 skipped_current = True
                 continue
+            if within_seconds is not None:
+                try:
+                    age_seconds = current_now - float(entry.get("at"))
+                except (TypeError, ValueError):
+                    age_seconds = None
+                if age_seconds is None or age_seconds > float(within_seconds):
+                    break
             selected.append(entry)
             if len(selected) >= limit:
                 break
 
         is_group = conversation_id.startswith("group:")
-        current_now = time.time()
         for entry in reversed(selected):
             role = entry.get("role")
             text = str(entry.get("text") or "").strip()
@@ -264,6 +275,8 @@ class EngineContextMixin:
             if role not in {"user", "assistant"}:
                 continue
             if role == "assistant" and not include_assistant:
+                continue
+            if role == "assistant" and _looks_like_history_dump(text):
                 continue
             if within_seconds is not None:
                 # 视觉轮按时间窗成对剔除陈旧对话。reversed 从新到旧，时间戳单调
@@ -319,6 +332,37 @@ class EngineContextMixin:
             limit=12,
         )
 
+    def _recent_old_replies(
+        self,
+        conversation_id: str,
+        limit: int = 12,
+    ) -> list[str]:
+        """复读检测的比对源：内存近几条 + 落盘历史里的 assistant 旧回复。
+
+        只用内存 deque 时，服务重启后的第一条坏回复会把重启前的旧回复
+        当成“新内容”放过；记忆里的 assistant 历史必须一起参与比对。
+        """
+        old_replies = [
+            str(text).strip()
+            for text in self._recent_replies[conversation_id]
+            if str(text).strip() and not _looks_like_history_dump(str(text))
+        ]
+        try:
+            entries = self.memory.recent_history(conversation_id, limit=limit * 2)
+        except Exception:
+            entries = []
+        for entry in entries:
+            if str(entry.get("role") or "") != "assistant":
+                continue
+            text = str(entry.get("text") or "").strip()
+            if (
+                text
+                and not _looks_like_history_dump(text)
+                and text not in old_replies
+            ):
+                old_replies.append(text)
+        return old_replies[-limit:]
+
     def _repeats_recent_reply(
         self,
         conversation_id: str,
@@ -326,7 +370,7 @@ class EngineContextMixin:
         reply_text: str,
     ) -> bool:
         return not _is_repeat_request(user_text) and _reply_repeats_recent(
-            reply_text, self._recent_replies[conversation_id]
+            reply_text, self._recent_old_replies(conversation_id)
         )
 
     def _drop_repeated_reply_parts(
@@ -335,7 +379,7 @@ class EngineContextMixin:
         reply_text: str,
     ) -> str:
         return _drop_repeated_reply_parts(
-            reply_text, self._recent_replies[conversation_id]
+            reply_text, self._recent_old_replies(conversation_id)
         )
 
     def _needs_rewrite(self, conversation_id: str, user_text: str, reply_text: str) -> bool:
