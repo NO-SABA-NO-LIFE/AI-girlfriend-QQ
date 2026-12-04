@@ -216,7 +216,8 @@
       "equipmentId": "b-1-supply-pack",
       "aliases": [
         "补给包",
-        "饭包"
+        "饭包",
+        "补包"
       ]
     },
     {
@@ -275,7 +276,8 @@
     {
       "equipmentId": "lift-182-warp-pack",
       "aliases": [
-        "传送包"
+        "传送包",
+        "传包"
       ]
     },
     {
