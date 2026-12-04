@@ -1449,10 +1449,16 @@ class HelldiversService:
             return []
         if not isinstance(item, dict):
             return []
-        name = str(item.get("nameZh") or item.get("nameEn") or "").strip()
-        if not name or name.casefold() == query.casefold():
-            return []
-        return [name]
+        names: list[str] = []
+        for field in ("nameZh", "nameEn"):
+            name = str(item.get(field) or "").strip()
+            if (
+                name
+                and name.casefold() != query.casefold()
+                and name not in names
+            ):
+                names.append(name)
+        return names
 
     def _wiki_client_for_query(self, query: str) -> WikiClient | None:
         if contains_cjk(query):
