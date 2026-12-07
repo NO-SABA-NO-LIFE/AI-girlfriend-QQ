@@ -165,6 +165,18 @@ def test_detect_hint_requires_wiki_target() -> None:
     assert detect_hd2_command_hint("百度百科怎么说") is None
 
 
+def test_detect_hint_accepts_wiki_for_unofficial_names() -> None:
+    # 新债卷条目不在本地词典里，命令式说法也要认成 wiki，不能落到数据卡。
+    assert detect_hd2_command_hint("百科，制导手枪") == "wiki"
+    assert detect_hd2_command_hint("百科 制导手枪") == "wiki"
+    assert detect_hd2_command_hint("wiki P-33") == "wiki"
+    # 只是提到百科、没有条目名的句子不算。
+    assert detect_hd2_command_hint("维基百科上怎么说") is None
+    assert detect_hd2_command_hint("维基百科") is None
+    assert detect_hd2_command_hint("百科全书里写的") is None
+    assert detect_hd2_command_hint("我查了百度百科") is None
+
+
 def test_detect_hint_every_keyword_resolves_to_its_command() -> None:
     from atri_qq_bot.llm_tools.hd2_intent import (
         HD2_CANONICAL_COMMANDS,

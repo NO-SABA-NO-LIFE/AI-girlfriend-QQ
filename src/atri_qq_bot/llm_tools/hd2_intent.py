@@ -343,6 +343,38 @@ _HD2_AMBIGUOUS_HINTS: frozenset[str] = frozenset({
 # 不当作命令，避免把随便提到的百科词条推去查游戏 wiki。
 _HD2_WIKI_HINTS: tuple[str, ...] = ("维基", "百科", "wiki")
 
+# 命令式说法（“百科，制导手枪”“wiki P-33”）：方括号里的条目词不一定在本地
+# 俗称/官方名词典里（新债卷的“制导手枪”就没有），所以不再要求先认识它，
+# 只看百科词是否在句首、后面还跟不跟得上一个像条目的词。
+_WIKI_LEAD_WORDS: tuple[str, ...] = ("维基百科", "百度百科", "维基", "百科", "wiki")
+_WIKI_LEAD_PUNCT_RE = re.compile(r"^[\s，,。.、：:；;！!？?~～\-—…《》\"'“”‘’]+")
+_WIKI_LEAD_FILLER_RE = re.compile(
+    r"^(?:请|帮我|帮忙|我|想看看|想|要|查一下|查查|查|搜索|搜|看一下|看看|看|"
+    r"关于|有关|的|上面|上|里面|里|中|页面|词条|内容|介绍|资料|信息|怎么|"
+    r"说|讲|写|是|什么|啥|吧|啊|呢|吗|么|一下|下)+"
+)
+
+
+def _wiki_lead_target(text: str) -> str:
+    """句首是百科词时，返回后面剩下的条目名；没有条目名返回空串。"""
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    lowered = raw.lower()
+    for word in _WIKI_LEAD_WORDS:
+        if not lowered.startswith(word):
+            continue
+        rest = raw[len(word):]
+        rest = _WIKI_LEAD_PUNCT_RE.sub("", rest)
+        rest = _WIKI_LEAD_FILLER_RE.sub("", rest)
+        rest = _WIKI_LEAD_PUNCT_RE.sub("", rest).strip()
+        # “百科全书”不是命令；“百科上说”这类提及也会被填词剥空。
+        if rest.startswith("全"):
+            return ""
+        return rest
+    return ""
+
+
 # 用户明确要“新的一张 / 最新数据”时，不能拿几分钟前那份复用结果糊弄。
 # 命中即按 latest 处理（多抓一次也认），模型没传 freshness 也不影响用户诉求。
 _HD2_REFRESH_HINTS: tuple[str, ...] = (
@@ -416,6 +448,8 @@ def detect_hd2_command_hint(text: str) -> str | None:
     if _contains_hint_name(text) and any(
         hint in normalized for hint in _HD2_WIKI_HINTS
     ):
+        return "wiki"
+    if len(_wiki_lead_target(text)) >= 2:
         return "wiki"
     for keyword, command in _HD2_KEYWORD_HINTS:
         if _ASCII_TOKEN_RE.match(keyword):
