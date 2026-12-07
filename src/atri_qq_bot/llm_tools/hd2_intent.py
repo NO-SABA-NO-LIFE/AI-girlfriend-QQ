@@ -17,7 +17,12 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
-from ..helldivers.core.glossary import PLANET_NAMES, normalize_planet_name
+from ..helldivers.core.glossary import (
+    ENEMY_NAMES,
+    PLANET_NAMES,
+    STRATAGEM_NAMES,
+    normalize_planet_name,
+)
 from ..helldivers.core.war_state import FACTION_ALIASES, FACTION_CN
 
 # 22 个功能各自的规范命令词。顺序与 help_text 的分组大致对应，便于人工核对。
@@ -284,19 +289,25 @@ _HD2_KEYWORD_HINTS: tuple[tuple[str, str], ...] = (
     ("武器库", "hd2data"),
     ("数据库", "hd2data"),
     ("hd2data", "hd2data"),
+    ("数据", "hd2data"),
     ("穿甲", "hd2data"),
     ("射速", "hd2data"),
     ("弹匣", "hd2data"),
     ("后坐力", "hd2data"),
+    ("银河快报订阅", "银河快报订阅"),
+    ("订阅银河快报", "银河快报订阅"),
+    ("银河快报退订", "银河快报退订"),
+    ("退订银河快报", "银河快报退订"),
+    ("hd2news订阅", "hd2news订阅"),
+    ("hd2news退订", "hd2news退订"),
     ("银河快报", "银河快报"),
     ("galaxy_news", "银河快报"),
     ("战线", "warfront"),
     ("warfront", "warfront"),
-    ("维基", "wiki"),
-    ("百科", "wiki"),
-    ("wiki", "wiki"),
-    ("地图", "map"),
-    ("map", "map"),
+    ("银河战争地图", "map"),
+    ("银河地图", "map"),
+    ("银河星图", "map"),
+    ("星图", "map"),
     ("星球", "planet"),
     ("planet", "planet"),
     ("steam", "steam"),
@@ -306,10 +317,31 @@ _HD2_KEYWORD_HINTS: tuple[tuple[str, str], ...] = (
     ("自检", "hd2ping"),
     ("诊断", "hd2ping"),
     ("hd2ping", "hd2ping"),
+    ("命令帮助", "hd2help"),
+    ("指令帮助", "hd2help"),
+    ("hd2帮助", "hd2help"),
+    ("有什么命令", "hd2help"),
+    ("支持哪些命令", "hd2help"),
+    ("hd2help", "hd2help"),
     ("hd2stats", "hd2stats"),
 )
 
 _ASCII_TOKEN_RE = re.compile(r"^[a-z0-9_]+$")
+
+# 这些词太日常，单独出现时往往与游戏无关：要么整句就是这个词，要么句子里
+# 带 HD2 上下文锚点，才当作命令提示，避免“order 了吗 / map 函数 / Steam 打折”
+# 把模型推向错误的情报命令。
+_HD2_AMBIGUOUS_HINTS: frozenset[str] = frozenset({
+    "order",
+    "steam",
+    "planet",
+    "companion",
+    "诊断",
+})
+
+# wiki 类请求通常带着要查的条目名（“wiki 电弧发射器”）；单独一个“维基”
+# 不当作命令，避免把随便提到的百科词条推去查游戏 wiki。
+_HD2_WIKI_HINTS: tuple[str, ...] = ("维基", "百科", "wiki")
 
 # 用户明确要“新的一张 / 最新数据”时，不能拿几分钟前那份复用结果糊弄。
 # 命中即按 latest 处理（多抓一次也认），模型没传 freshness 也不影响用户诉求。
@@ -375,17 +407,28 @@ def detect_hd2_command_hint(text: str) -> str | None:
     """从自然语句里识别强命令词，返回规范命令，无可靠命中返回 None。
 
     ASCII 词按词边界匹配（避免 dss 命中包含它的更长单词），中文按子串匹配；
-    关键词表已按先长后短排列，命中第一个即返回。
+    关键词表已按先长后短排列，命中第一个即返回。日常多义词还要再过一道
+    上下文门槛（整句就是该词，或句子里带 HD2 锚点）。
     """
     normalized = str(text or "").lower()
     if not normalized.strip():
         return None
+    if _contains_hint_name(text) and any(
+        hint in normalized for hint in _HD2_WIKI_HINTS
+    ):
+        return "wiki"
     for keyword, command in _HD2_KEYWORD_HINTS:
         if _ASCII_TOKEN_RE.match(keyword):
-            if re.search(rf"(?<![a-z0-9]){re.escape(keyword)}(?![a-z0-9])", normalized):
-                return command
-        elif keyword in normalized:
-            return command
+            pattern = rf"(?<![a-z0-9]){re.escape(keyword)}(?![a-z0-9])"
+            if not re.search(pattern, normalized):
+                continue
+        elif keyword not in normalized:
+            continue
+        if keyword in _HD2_AMBIGUOUS_HINTS:
+            compact = re.sub(r"\s+", "", normalized)
+            if compact != keyword and not _has_hd2_context_anchor(normalized):
+                continue
+        return command
     return None
 
 
@@ -398,13 +441,17 @@ _HD2_QUESTION_HINTS = (
     "?", "？", "吗", "呢", "多少", "几", "怎么", "咋", "什么", "如何",
     "哪个", "哪种", "好不好", "行不行", "能不能", "是不是", "有没有",
     "求", "查", "看看", "评价", "推荐",
+    "数据", "数值", "属性", "面板", "参数", "详情", "资料", "图鉴",
 )
 
 
 @lru_cache(maxsize=1)
 def _normalized_local_aliases() -> tuple[tuple[str, str], ...]:
     """已审核俗称的归一化键，按长度降序，便于优先命中更长、更具体的名字。"""
-    from ..helldivers.clients.arsenal_client import load_local_aliases, normalize_query
+    from ..helldivers.clients.arsenal_client import (
+        load_local_aliases,
+        normalize_query,
+    )
 
     rows = []
     for names in load_local_aliases().values():
@@ -415,8 +462,80 @@ def _normalized_local_aliases() -> tuple[tuple[str, str], ...]:
     return tuple(sorted(rows, key=lambda row: len(row[0]), reverse=True))
 
 
+@lru_cache(maxsize=1)
+def _normalized_official_names() -> tuple[tuple[str, str], ...]:
+    """官方中文译名（战备/敌人）的归一化键。
+
+    俗称表只收录玩家口头叫法，官方名（如“电弧发射器”）不在其中；这里
+    直接取本地译名词典补齐，避免用户用游戏里的正式名反而查不到。
+    """
+    from ..helldivers.clients.arsenal_client import normalize_query
+
+    rows: dict[str, str] = {}
+    for name in (*STRATAGEM_NAMES.values(), *ENEMY_NAMES.values()):
+        key = normalize_query(name)
+        if len(key) >= 2 and key not in rows:
+            rows[key] = name
+    return tuple(
+        sorted(rows.items(), key=lambda row: len(row[0]), reverse=True)
+    )
+
+
+@lru_cache(maxsize=1)
+def _normalized_hint_names() -> tuple[tuple[str, str], ...]:
+    """俗称 + 官方名合并后的候选池，按长度降序；同名时保留俗称。"""
+    merged: dict[str, str] = {}
+    for key, name in _normalized_local_aliases():
+        merged.setdefault(key, name)
+    for key, name in _normalized_official_names():
+        merged.setdefault(key, name)
+    return tuple(
+        sorted(merged.items(), key=lambda row: len(row[0]), reverse=True)
+    )
+
+
+@lru_cache(maxsize=1)
+def _official_name_keys() -> frozenset[str]:
+    """官方译名的归一化键集合，用于对短名加更严的上下文门槛。"""
+    return frozenset(key for key, _ in _normalized_official_names())
+
+
+def _contains_hint_name(text: str) -> bool:
+    """句子里是否出现了已知条目名（俗称或官方名）。
+
+    wiki 请求一般会带“要查的东西”，这里只做存在性判断；两字短名也不加
+    锚点门槛，因为“wiki 机炮”本身已经限定了游戏语境。
+    """
+    from ..helldivers.clients.arsenal_client import normalize_query
+
+    compact = normalize_query(text)
+    if not compact:
+        return False
+    return any(key in compact for key, _ in _normalized_hint_names())
+
+
+# 两字官方名（机炮/盟友/热狗/纪元…）里有不少日常词，单靠问法词容易误触；
+# 句子里出现这些游戏或数值锚点时才认，避免把“热狗多少钱”推去查武器。
+_HD2_CONTEXT_ANCHORS: tuple[str, ...] = (
+    "hd2", "绝地潜兵", "helldivers", "潜兵", "战备", "配装", "穿甲", "射速",
+    "弹匣", "后坐力", "伤害", "护甲", "打虫", "打机器人", "东线", "西线",
+    "南线", "虫族", "机器人", "光能", "数据", "数值", "属性", "面板",
+    "参数", "图鉴", "武器", "装备", "空袭", "炮台", "战线",
+)
+
+
+def _has_hd2_context_anchor(text: str) -> bool:
+    lowered = str(text or "").lower()
+    return any(anchor in lowered for anchor in _HD2_CONTEXT_ANCHORS)
+
+
+# “Apex”既是装备英文名，也是另一款游戏的名字；句子没有游戏或数值锚点时
+# 不认（“Apex”裸叫仍算），避免把“Apex 英雄怎么样”推去查武器。
+_HD2_CONTEXT_REQUIRED_ALIASES: frozenset[str] = frozenset({"apex"})
+
+
 def detect_hd2_entity_hint(text: str) -> str | None:
-    """识别已审核俗称或装备型号，返回用户原话里的命中词。
+    """识别已审核俗称、官方译名或装备型号，返回用户原话里的命中词。
 
     只用于给模型一个“这句可能是在问某个具体条目”的提示，不直接触发查询。
     型号短句和疑问/数值问法优先；普通陈述（“鸟喷真好玩”）不命中，避免把
@@ -436,14 +555,22 @@ def detect_hd2_entity_hint(text: str) -> str | None:
     compact = normalize_query(raw)
     if not compact:
         return None
-    for key, name in _normalized_local_aliases():
+    for key, name in _normalized_hint_names():
         if key == compact:
             return name
     if not _has_question_hint(raw):
         return None
-    for key, name in _normalized_local_aliases():
-        if key in compact:
-            return name
+    anchor_ok = _has_hd2_context_anchor(raw)
+    for key, name in _normalized_hint_names():
+        if key not in compact:
+            continue
+        # 官方名里的两字短词先过上下文锚点，避免“热狗多少钱”这类误触。
+        if key in _official_name_keys() and len(key) < 3 and not anchor_ok:
+            continue
+        # “Apex”这类同名英文词没有游戏或数值锚点时不认。
+        if key in _HD2_CONTEXT_REQUIRED_ALIASES and not anchor_ok:
+            continue
+        return name
     return None
 
 

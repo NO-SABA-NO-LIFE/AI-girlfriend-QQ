@@ -130,7 +130,52 @@ def test_detect_hint_maps_chinese_aliases_with_specific_first() -> None:
 def test_detect_hint_maps_weapon_stat_questions_to_hd2data() -> None:
     assert detect_hd2_command_hint("鸟喷的穿甲几级") == "hd2data"
     assert detect_hd2_command_hint("这枪射速和弹匣怎么样") == "hd2data"
+    assert detect_hd2_command_hint("电弧发射器数据") == "hd2data"
     assert detect_hd2_command_hint("伤害多少") is None
+
+
+def test_detect_hint_requires_context_for_ambiguous_words() -> None:
+    assert detect_hd2_command_hint("这单 order 了吗") is None
+    assert detect_hd2_command_hint("map 函数怎么写") is None
+    assert detect_hd2_command_hint("Steam 最近打折吗") is None
+    assert detect_hd2_command_hint("帮我诊断一下网络") is None
+    # 整句就是命令词，或句子里有 HD2 锚点时仍然认。
+    assert detect_hd2_command_hint("order") == "order"
+    assert detect_hd2_command_hint("诊断") == "hd2ping"
+    assert detect_hd2_command_hint("Steam 上 HD2 打折吗") == "steam"
+
+
+def test_detect_hint_maps_chinese_map_phrases() -> None:
+    assert detect_hd2_command_hint("银河战争地图") == "map"
+    assert detect_hd2_command_hint("银河地图") == "map"
+    assert detect_hd2_command_hint("看看星图") == "map"
+    assert detect_hd2_command_hint("银河星图") == "map"
+    # 泛指的“地图”不再当作星图命令。
+    assert detect_hd2_command_hint("看看地图") is None
+    assert detect_hd2_command_hint("地图炮") is None
+
+
+def test_detect_hint_requires_wiki_target() -> None:
+    assert detect_hd2_command_hint("wiki 电弧发射器") == "wiki"
+    assert detect_hd2_command_hint("维基 鸟喷") == "wiki"
+    assert detect_hd2_command_hint("百科 电弧发射器") == "wiki"
+    assert detect_hd2_command_hint("鸟喷百科") == "wiki"
+    assert detect_hd2_command_hint("wiki") is None
+    assert detect_hd2_command_hint("百科") is None
+    assert detect_hd2_command_hint("百度百科怎么说") is None
+
+
+def test_detect_hint_every_keyword_resolves_to_its_command() -> None:
+    from atri_qq_bot.llm_tools.hd2_intent import (
+        HD2_CANONICAL_COMMANDS,
+        _HD2_KEYWORD_HINTS,
+    )
+
+    for keyword, command in _HD2_KEYWORD_HINTS:
+        assert detect_hd2_command_hint(keyword) == command
+    assert {command for _, command in _HD2_KEYWORD_HINTS} <= set(
+        HD2_CANONICAL_COMMANDS
+    )
 
 
 def test_detect_hint_returns_none_for_unrelated_text() -> None:
@@ -1136,3 +1181,28 @@ def test_detect_entity_hint_ignores_casual_mentions() -> None:
     assert detect_hd2_entity_hint("鸟喷真好玩") is None
     assert detect_hd2_entity_hint("今天天气真好") is None
     assert detect_hd2_entity_hint("") is None
+
+
+def test_detect_entity_hint_accepts_official_names() -> None:
+    # 官方中文名不在俗称表里，但用户最常直接用游戏里的正式名提问。
+    assert detect_hd2_entity_hint("电弧发射器数据") == "电弧发射器"
+    assert detect_hd2_entity_hint("电弧发射器") == "电弧发射器"
+    assert detect_hd2_entity_hint("机炮数据") == "机炮"
+    assert detect_hd2_entity_hint("HD2 机炮怎么样") == "机炮"
+
+
+def test_detect_entity_hint_accepts_apex_but_not_the_other_game() -> None:
+    # Apex 是 AMW-20 的英文名；与《Apex 英雄》同名，需要锚点区分。
+    assert detect_hd2_entity_hint("Apex") == "Apex"
+    assert detect_hd2_entity_hint("Apex 数据") == "Apex"
+    assert detect_hd2_entity_hint("Apex 是什么武器") == "Apex"
+    assert detect_hd2_entity_hint("Apex 英雄怎么样") is None
+    # 官方中文名“尖峰”应该可用。
+    assert detect_hd2_entity_hint("尖峰数据") == "尖峰"
+
+
+def test_detect_entity_hint_keeps_short_official_names_guarded() -> None:
+    # 两字官方名与日常词重叠时，没有游戏/数值锚点就不认。
+    assert detect_hd2_entity_hint("热狗多少钱") is None
+    assert detect_hd2_entity_hint("这数据不对") is None
+    assert detect_hd2_entity_hint("纪元数据") == "纪元"

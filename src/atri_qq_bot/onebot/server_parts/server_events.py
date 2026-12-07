@@ -1082,7 +1082,7 @@ class OneBotEventMixin:
             hinted_command = detect_hd2_command_hint(plain_text)
             hinted_entity = detect_hd2_entity_hint(plain_text)
             verified_intel = ""
-            if hinted_entity:
+            if hinted_entity and hinted_command != "wiki":
                 # 模型经常凭记忆答数值，甚至把俗称认成别的装备。命中具体条目时
                 # 先由程序查一遍：回执和情报图进待发队列，模型只负责组织语言。
                 try:
@@ -1117,12 +1117,31 @@ class OneBotEventMixin:
                 command = hinted_command or "hd2data"
                 mentioned = hinted_entity or hinted_command
                 prefix = f"{extra_system}\n" if extra_system else ""
-                extra_system = (
-                    prefix
-                    + f"用户提到了“{mentioned}”，这对应 query_helldivers"
-                    f" 工具的 command=\"{command}\"。若确认是在询问《Helldivers 2》"
-                    "情报，请直接调用该工具；与游戏无关则正常对话。"
-                )
+                if command == "wiki":
+                    extra_system = (
+                        prefix
+                        + "用户在问《Helldivers 2》的维基条目，这对应"
+                        " query_helldivers 工具的 command=\"wiki\"。若确认是在查"
+                        "游戏内容，请直接调用该工具，argument 填用户要查的条目名；"
+                        "与游戏无关则正常对话。"
+                    )
+                elif command == "hd2data":
+                    extra_system = (
+                        prefix
+                        + f"用户提到了“{mentioned}”，这对应 query_helldivers"
+                        f" 工具的 command=\"{command}\"。若确认是在询问"
+                        "《Helldivers 2》某件装备或敌人的数据，请直接调用该工具，"
+                        "argument 填具体条目名；判断不出是哪个条目时先反问一句，"
+                        "不要空着 argument 调用；与游戏无关则正常对话。"
+                    )
+                else:
+                    extra_system = (
+                        prefix
+                        + f"用户提到了“{mentioned}”，这对应 query_helldivers"
+                        f" 工具的 command=\"{command}\"。若确认是在询问"
+                        "《Helldivers 2》情报，请直接调用该工具；"
+                        "与游戏无关则正常对话。"
+                    )
 
         if glossary_mode != "off" and self.config is glossary_config:
             current_glossary_text = (
