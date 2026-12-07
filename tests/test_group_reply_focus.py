@@ -1,6 +1,8 @@
 import asyncio
 import json
 import time
+
+import httpx
 from pathlib import Path
 
 from atri_qq_bot.config import BotConfig
@@ -687,6 +689,41 @@ def test_non_poke_timeout_still_sends_generic_fallback(monkeypatch, tmp_path) ->
     asyncio.run(server._handle_event(object(), event))
 
     assert sent == ["唔……这轮我想太久，脑袋卡了一下。你再说一遍？"]
+
+
+def test_upstream_502_uses_honest_fallback(monkeypatch, tmp_path) -> None:
+    from atri_qq_bot.onebot.server_parts import server_events
+
+    engine, server = _fallback_server(tmp_path)
+    request = httpx.Request("POST", "https://relay.example/v1/chat/completions")
+    response = httpx.Response(502, request=request, text="bad gateway")
+
+    async def fake_reply(*args, **kwargs):
+        # 模拟主链路与备用链全部被中转站 502 打穿后抛到最外层。
+        raise httpx.HTTPStatusError(
+            "502 Bad Gateway", request=request, response=response
+        )
+
+    async def fake_analyze(event, plain_text, call_action, *, allow_vision=True, **kwargs):
+        return None
+
+    sent: list[str] = []
+
+    async def fake_send_reply(websocket, event, text, **kwargs):
+        sent.append(text)
+
+    monkeypatch.setattr(server.tools, "analyze", fake_analyze)
+    monkeypatch.setattr(engine, "reply", fake_reply)
+    monkeypatch.setattr(server, "send_reply", fake_send_reply)
+
+    event = _group_event(10001, _at_bot(), _text("在吗"))
+    event.update({"self_id": BOT_QQ, "sender": {"card": "A"}})
+
+    asyncio.run(server._handle_event(object(), event))
+
+    # 上游挂了不是“我想太久”，必须用诚实话术，且不能再骗用户重说一遍。
+    assert sent
+    assert sent[0] in server_events._UPSTREAM_OUTAGE_FALLBACK_REPLIES
 
 
 def test_looks_like_end_conversation_detects_explicit_cues() -> None:
