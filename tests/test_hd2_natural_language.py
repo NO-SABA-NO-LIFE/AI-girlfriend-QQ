@@ -170,6 +170,8 @@ def test_detect_hint_accepts_wiki_for_unofficial_names() -> None:
     assert detect_hd2_command_hint("百科，制导手枪") == "wiki"
     assert detect_hd2_command_hint("百科 制导手枪") == "wiki"
     assert detect_hd2_command_hint("wiki P-33") == "wiki"
+    # 制导手枪进俗称表后，数据问法也要能确定性命中。
+    assert detect_hd2_entity_hint("制导手枪数据") == "制导手枪"
     # 只是提到百科、没有条目名的句子不算。
     assert detect_hd2_command_hint("维基百科上怎么说") is None
     assert detect_hd2_command_hint("维基百科") is None

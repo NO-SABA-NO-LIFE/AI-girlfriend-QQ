@@ -121,6 +121,7 @@ def test_new_scope_and_event_aliases_are_reviewed() -> None:
 
     assert "尖峰" in aliases["amw-20-apex"]
     assert "Apex" in aliases["amw-20-apex"]
+    assert "制导手枪" in aliases["p-33-missile-pistol"]
     assert "风暴漩涡" in aliases["td-110-maelstrom"]
     assert "装甲飞鹰坦克" not in aliases["td-110-maelstrom"]
     assert "炮手FRV" in aliases["m-102-gunner-frv"]
