@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "data_version": "hd2-chat-pilot-1",
+  "data_version": "hd2-chat-pilot-2",
   "pilot_legacy_ids": [
     "arc-12-blitzer",
     "rl-77-airburst-rocket-launcher",
@@ -10,14 +10,46 @@
     "td-220-bastion-mk-xvi",
     "enemy:annihilator tank",
     "enemy:barrager tank",
-    "enemy:shredder tank"
+    "enemy:shredder tank",
+    "b-1-supply-pack",
+    "sh-32-shield-generator-pack",
+    "lift-850-jump-pack",
+    "lift-182-warp-pack",
+    "gr-8-recoilless-rifle",
+    "eat-17-expendable-anti-tank",
+    "las-99-quasar-cannon",
+    "rs-422-railgun",
+    "apw-1-anti-materiel-rifle",
+    "mg-206-heavy-machine-gun",
+    "e-at-12-anti-tank-emplacement",
+    "sg-8p-punisher-plasma",
+    "gl-52-de-escalator",
+    "eagle-500kg-bomb",
+    "orbital-laser",
+    "orbital-railcannon-strike",
+    "orbital-walking-barrage",
+    "orbital-precision-strike",
+    "a-mls-4x-rocket-sentry",
+    "a-g-16-gatling-sentry",
+    "a-arc-3-tesla-tower",
+    "a-las-98-laser-sentry",
+    "m-103-supply-frv",
+    "m-104-incinerator-frv",
+    "enemy:bile titan",
+    "enemy:charger",
+    "enemy:charger behemoth",
+    "enemy:stalker",
+    "enemy:shrieker",
+    "enemy:war strider",
+    "enemy:heavy devastator",
+    "enemy:rocket devastator"
   ],
   "entries": [
     {
       "game_id": "hd2",
       "kind": "equipment",
       "entity_id": "arc-12-blitzer",
-      "display_name": "ARC-12 Blitzer",
+      "display_name": "ARC-12 雷霆",
       "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/86ef990/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L1017",
       "review_state": "approved",
       "aliases": [
@@ -25,7 +57,23 @@
           "text": "电喷",
           "strength": "strong",
           "context_clues": [
-            "几级穿甲"
+            "几级穿甲",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点",
+            "弱点"
           ],
           "exclusion_clues": [
             "喷漆",
@@ -53,7 +101,24 @@
         {
           "text": "RL-77",
           "strength": "strong",
-          "context_clues": [],
+          "context_clues": [
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
           "exclusion_clues": [],
           "examples": {
             "positive": [
@@ -67,7 +132,24 @@
         {
           "text": "RL77",
           "strength": "strong",
-          "context_clues": [],
+          "context_clues": [
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
           "exclusion_clues": [],
           "examples": {
             "positive": [
@@ -92,7 +174,23 @@
           "text": "鸟喷",
           "strength": "strong",
           "context_clues": [
-            "几级穿甲"
+            "几级穿甲",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点",
+            "弱点"
           ],
           "exclusion_clues": [],
           "examples": {
@@ -109,7 +207,24 @@
         {
           "text": "SG-225SP",
           "strength": "strong",
-          "context_clues": [],
+          "context_clues": [
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
           "exclusion_clues": [],
           "examples": {
             "positive": [
@@ -303,6 +418,1607 @@
             ],
             "negative": [
               "HD2 我开坦克"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "b-1-supply-pack",
+      "display_name": "补给背包",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L216",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "补包",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "带什么",
+            "背包",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 补包带不带",
+              "补包和跳包怎么选"
+            ],
+            "negative": [
+              "补个包装袋",
+              "帮我补包邮费"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "sh-32-shield-generator-pack",
+      "display_name": "防护罩生成包",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L269",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "蛋盾",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "带什么",
+            "背包",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 蛋盾挡不挡子弹",
+              "蛋盾配装推荐"
+            ],
+            "negative": [
+              "早餐吃个蛋盾汤"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "lift-850-jump-pack",
+      "display_name": "喷射背包",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L284",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "跳包",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "带什么",
+            "背包",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 跳包怎么用",
+              "跳包怎么用才快"
+            ],
+            "negative": [
+              "快递跳包分拣"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "lift-182-warp-pack",
+      "display_name": "传送背包",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L277",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "传送包",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "带什么",
+            "背包",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 传送包救人好用吗",
+              "传送包怎么配武器"
+            ],
+            "negative": [
+              "快递传送包裹"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "gr-8-recoilless-rifle",
+      "display_name": "无后坐力炮",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L354",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "无后座",
+          "strength": "strong",
+          "context_clues": [
+            "穿甲",
+            "配装",
+            "打虫",
+            "打机器人",
+            "战备",
+            "难度",
+            "东线",
+            "西线",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 无后座怎么打坦克",
+              "无后座配装"
+            ],
+            "negative": [
+              "无后座力炮是物理词"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "eat-17-expendable-anti-tank",
+      "display_name": "消耗性反坦克武器",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L345",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "次抛",
+          "strength": "strong",
+          "context_clues": [
+            "穿甲",
+            "配装",
+            "打虫",
+            "打机器人",
+            "战备",
+            "难度",
+            "东线",
+            "西线",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 次抛打牛头",
+              "次抛和EAT哪个好"
+            ],
+            "negative": [
+              "一次抛售清仓"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "las-99-quasar-cannon",
+      "display_name": "类星体加农炮",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L440",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "类星体",
+          "strength": "strong",
+          "context_clues": [
+            "穿甲",
+            "配装",
+            "打虫",
+            "打机器人",
+            "战备",
+            "难度",
+            "东线",
+            "西线",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [
+            "天文",
+            "星系",
+            "望远镜",
+            "宇宙"
+          ],
+          "examples": {
+            "positive": [
+              "HD2 类星体充能多久",
+              "类星体打虫好用"
+            ],
+            "negative": [
+              "类星体是活动星系核",
+              "望远镜拍到类星体"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "rs-422-railgun",
+      "display_name": "磁轨炮",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L971",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "磁轨炮",
+          "strength": "strong",
+          "context_clues": [
+            "穿甲",
+            "配装",
+            "打虫",
+            "打机器人",
+            "战备",
+            "难度",
+            "东线",
+            "西线",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 磁轨炮安全模式",
+              "磁轨炮怎么开不安全模式"
+            ],
+            "negative": [
+              "磁轨炮是电磁发射技术"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "apw-1-anti-materiel-rifle",
+      "display_name": "反器材步枪",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L371",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "反器材",
+          "strength": "strong",
+          "context_clues": [
+            "穿甲",
+            "配装",
+            "打虫",
+            "打机器人",
+            "战备",
+            "难度",
+            "东线",
+            "西线",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 反器材打机器人",
+              "反器材配装"
+            ],
+            "negative": [
+              "反器材步枪是枪械分类"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "mg-206-heavy-machine-gun",
+      "display_name": "重机枪",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L420",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "HMG",
+          "strength": "strong",
+          "context_clues": [
+            "穿甲",
+            "配装",
+            "打虫",
+            "打机器人",
+            "战备",
+            "难度",
+            "东线",
+            "西线",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 HMG 怎么压枪",
+              "HMG 配装"
+            ],
+            "negative": [
+              "HMG 是重机枪缩写"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "e-at-12-anti-tank-emplacement",
+      "display_name": "反坦克炮台",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L169",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "轮椅炮",
+          "strength": "strong",
+          "context_clues": [
+            "穿甲",
+            "配装",
+            "打虫",
+            "打机器人",
+            "战备",
+            "难度",
+            "东线",
+            "西线",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 轮椅炮架哪",
+              "轮椅炮打坦克"
+            ],
+            "negative": [
+              "轮椅代步车"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "sg-225ie-breaker-incendiary",
+      "display_name": "SG-225IE 高燃“破裂者”",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L1046",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "火喷",
+          "strength": "strong",
+          "context_clues": [
+            "穿甲",
+            "配装",
+            "打虫",
+            "打机器人",
+            "战备",
+            "难度",
+            "东线",
+            "西线",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [
+            "喷发",
+            "怒火",
+            "消防"
+          ],
+          "examples": {
+            "positive": [
+              "HD2 火喷打虫",
+              "火喷几级穿甲"
+            ],
+            "negative": [
+              "火山火喷发",
+              "怒火喷发出来"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "sg-8p-punisher-plasma",
+      "display_name": "SG-8P 等离子“制裁者”",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L1062",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "离子喷",
+          "strength": "strong",
+          "context_clues": [
+            "穿甲",
+            "配装",
+            "打虫",
+            "打机器人",
+            "战备",
+            "难度",
+            "东线",
+            "西线",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 离子喷好用吗",
+              "离子喷打机器人"
+            ],
+            "negative": [
+              "离子风机除静电"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "gl-52-de-escalator",
+      "display_name": "缓和使者",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L406",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "电榴弹",
+          "strength": "strong",
+          "context_clues": [
+            "穿甲",
+            "配装",
+            "打虫",
+            "打机器人",
+            "战备",
+            "难度",
+            "东线",
+            "西线",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 电榴弹怎么用",
+              "电榴弹配装"
+            ],
+            "negative": [
+              "电磁榴弹是另一个东西"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "eagle-500kg-bomb",
+      "display_name": "“飞鹰”500kg炸弹",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L6",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "飞鹰500",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "带什么",
+            "打虫",
+            "打机器人",
+            "清怪",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 飞鹰500 炸坦克",
+              "飞鹰500 带几发"
+            ],
+            "negative": [
+              "飞鹰500型号发动机"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "orbital-laser",
+      "display_name": "轨道激光炮",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L124",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "轨道激光",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "带什么",
+            "打虫",
+            "打机器人",
+            "清怪",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 轨道激光怎么用",
+              "轨道激光怎么用"
+            ],
+            "negative": [
+              "轨道激光切割机"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "orbital-railcannon-strike",
+      "display_name": "轨道炮攻击",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L146",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "轨道炮",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "带什么",
+            "打虫",
+            "打机器人",
+            "清怪",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [
+            "炮塔"
+          ],
+          "examples": {
+            "positive": [
+              "HD2 轨道炮打泰坦",
+              "轨道炮带不带"
+            ],
+            "negative": [
+              "科幻里的轨道炮塔"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "orbital-walking-barrage",
+      "display_name": "轨道游走火力网",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L162",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "轨道游走",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "带什么",
+            "打虫",
+            "打机器人",
+            "清怪",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 轨道游走封路",
+              "轨道游走怎么用"
+            ],
+            "negative": [
+              "轨道游走车是玩具"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "orbital-precision-strike",
+      "display_name": "轨道精准攻击",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L138",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "轨道精准",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "带什么",
+            "打虫",
+            "打机器人",
+            "清怪",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 轨道精准炸巢",
+              "轨道精准怎么用"
+            ],
+            "negative": [
+              "轨道精准度是指标"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "a-mls-4x-rocket-sentry",
+      "display_name": "火箭哨戒炮",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L210",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "火箭塔",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "守点",
+            "防守",
+            "清怪",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "弱点"
+          ],
+          "exclusion_clues": [
+            "发射场",
+            "航天",
+            "发射塔"
+          ],
+          "examples": {
+            "positive": [
+              "HD2 火箭塔守点",
+              "火箭塔配装"
+            ],
+            "negative": [
+              "航天发射场的火箭塔架"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "a-g-16-gatling-sentry",
+      "display_name": "加特林哨戒炮",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L203",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "加特林塔",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "守点",
+            "防守",
+            "清怪",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 加特林塔守点",
+              "加特林塔好用吗"
+            ],
+            "negative": [
+              "加特林机枪是枪"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "a-arc-3-tesla-tower",
+      "display_name": "特斯拉塔",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L796",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "电塔",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "守点",
+            "防守",
+            "清怪",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "弱点"
+          ],
+          "exclusion_clues": [
+            "高压",
+            "输电",
+            "电网",
+            "电线",
+            "变电站"
+          ],
+          "examples": {
+            "positive": [
+              "HD2 电塔守点",
+              "电塔守点好用吗"
+            ],
+            "negative": [
+              "高压电塔下面别站人",
+              "输电电塔检修"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "equipment",
+      "entity_id": "a-las-98-laser-sentry",
+      "display_name": "激光哨戒炮",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L825",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "激光塔",
+          "strength": "strong",
+          "context_clues": [
+            "战备",
+            "配装",
+            "守点",
+            "防守",
+            "清怪",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "伤害",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 激光塔守点",
+              "激光塔配装"
+            ],
+            "negative": [
+              "激光塔是科幻设定"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "vehicle",
+      "entity_id": "m-103-supply-frv",
+      "display_name": "补给型快速侦察载具",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L923",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "餐车",
+          "strength": "strong",
+          "context_clues": [
+            "载具",
+            "战备",
+            "开车",
+            "上车",
+            "补给",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [
+            "火车",
+            "列车",
+            "高铁",
+            "地铁",
+            "盒饭",
+            "食堂"
+          ],
+          "examples": {
+            "positive": [
+              "HD2 餐车怎么叫",
+              "餐车补给快吗"
+            ],
+            "negative": [
+              "高铁餐车几点开饭",
+              "列车餐车盒饭"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "vehicle",
+      "entity_id": "m-104-incinerator-frv",
+      "display_name": "炽灼型快速侦察载具",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L933",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "喷火车",
+          "strength": "strong",
+          "context_clues": [
+            "载具",
+            "战备",
+            "开车",
+            "上车",
+            "补给",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么打",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "伤害",
+            "守点",
+            "弱点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 喷火车清怪",
+              "喷火车怎么开"
+            ],
+            "negative": [
+              "火车喷火检修"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "enemy",
+      "entity_id": "enemy:bile titan",
+      "display_name": "吐酸泰坦",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L1068",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "泰坦",
+          "strength": "strong",
+          "context_clues": [
+            "怎么打",
+            "弱点",
+            "打不过",
+            "刷怪",
+            "巢",
+            "据点",
+            "东线",
+            "西线",
+            "难打",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点"
+          ],
+          "exclusion_clues": [
+            "泰坦尼克",
+            "泰坦陨落"
+          ],
+          "examples": {
+            "positive": [
+              "HD2 泰坦怎么打",
+              "泰坦弱点在哪"
+            ],
+            "negative": [
+              "泰坦尼克号重映",
+              "泰坦陨落2打折"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "enemy",
+      "entity_id": "enemy:charger",
+      "display_name": "强袭虫",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L1089",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "黑牛",
+          "strength": "strong",
+          "context_clues": [
+            "怎么打",
+            "弱点",
+            "打不过",
+            "刷怪",
+            "巢",
+            "据点",
+            "东线",
+            "西线",
+            "难打",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点"
+          ],
+          "exclusion_clues": [
+            "牛奶",
+            "豆奶",
+            "饮料",
+            "牛肝菌"
+          ],
+          "examples": {
+            "positive": [
+              "HD2 黑牛怎么打",
+              "黑牛冲过来怎么打"
+            ],
+            "negative": [
+              "黑牛牛奶新包装",
+              "黑牛肝菌能吃吗"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "enemy",
+      "entity_id": "enemy:charger behemoth",
+      "display_name": "巨兽级强袭虫",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L1097",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "白牛",
+          "strength": "strong",
+          "context_clues": [
+            "怎么打",
+            "弱点",
+            "打不过",
+            "刷怪",
+            "巢",
+            "据点",
+            "东线",
+            "西线",
+            "难打",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点"
+          ],
+          "exclusion_clues": [
+            "牛奶",
+            "豆奶",
+            "饮料",
+            "牛肝菌"
+          ],
+          "examples": {
+            "positive": [
+              "HD2 白牛怎么打",
+              "白牛和黑牛区别"
+            ],
+            "negative": [
+              "白牛牛奶促销",
+              "白牛肝菌"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "enemy",
+      "entity_id": "enemy:stalker",
+      "display_name": "追踪虫",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L1112",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "隐身虫",
+          "strength": "strong",
+          "context_clues": [
+            "怎么打",
+            "弱点",
+            "打不过",
+            "刷怪",
+            "巢",
+            "据点",
+            "东线",
+            "西线",
+            "难打",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 隐身虫怎么找",
+              "隐身虫弱点在哪"
+            ],
+            "negative": [
+              "隐身虫是游戏怪"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "enemy",
+      "entity_id": "enemy:shrieker",
+      "display_name": "尖啸虫",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L1168",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "飞龙",
+          "strength": "strong",
+          "context_clues": [
+            "怎么打",
+            "弱点",
+            "打不过",
+            "刷怪",
+            "巢",
+            "据点",
+            "东线",
+            "西线",
+            "难打",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点"
+          ],
+          "exclusion_clues": [
+            "宝可梦",
+            "恐龙",
+            "龙舟",
+            "风筝"
+          ],
+          "examples": {
+            "positive": [
+              "HD2 飞龙怎么打",
+              "飞龙群来了怎么打"
+            ],
+            "negative": [
+              "宝可梦飞龙属性",
+              "飞龙在天是成语"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "enemy",
+      "entity_id": "enemy:war strider",
+      "display_name": "战争纵步者",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L1258",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "大双足",
+          "strength": "strong",
+          "context_clues": [
+            "怎么打",
+            "弱点",
+            "打不过",
+            "刷怪",
+            "巢",
+            "据点",
+            "东线",
+            "西线",
+            "难打",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 大双足怎么打",
+              "大双足弱点"
+            ],
+            "negative": [
+              "大双足机器人是工厂货"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "enemy",
+      "entity_id": "enemy:heavy devastator",
+      "display_name": "重型蹂躏者",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L1281",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "盾哥",
+          "strength": "strong",
+          "context_clues": [
+            "怎么打",
+            "弱点",
+            "打不过",
+            "刷怪",
+            "巢",
+            "据点",
+            "东线",
+            "西线",
+            "难打",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 盾哥怎么打",
+              "盾哥弱点在哪"
+            ],
+            "negative": [
+              "盾哥是我朋友外号"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "game_id": "hd2",
+      "kind": "enemy",
+      "entity_id": "enemy:rocket devastator",
+      "display_name": "火箭蹂躏者",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L1289",
+      "review_state": "approved",
+      "aliases": [
+        {
+          "text": "火箭哥",
+          "strength": "strong",
+          "context_clues": [
+            "怎么打",
+            "弱点",
+            "打不过",
+            "刷怪",
+            "巢",
+            "据点",
+            "东线",
+            "西线",
+            "难打",
+            "怎么用",
+            "怎么配",
+            "怎么选",
+            "怎么开",
+            "怎么样",
+            "好用吗",
+            "带不带",
+            "带几",
+            "哪个好",
+            "值得",
+            "配装",
+            "战备",
+            "伤害",
+            "守点"
+          ],
+          "exclusion_clues": [],
+          "examples": {
+            "positive": [
+              "HD2 火箭哥怎么打",
+              "火箭哥一炮秒人怎么打"
+            ],
+            "negative": [
+              "火箭哥是主播昵称"
             ]
           }
         }
