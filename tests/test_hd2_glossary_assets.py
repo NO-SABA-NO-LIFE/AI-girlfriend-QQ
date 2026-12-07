@@ -47,7 +47,8 @@ def test_pilot_asset_is_offline_and_full(monkeypatch):
     assert len(keys) == len(bundle.candidates) == 106
     assert len(bundle.legacy_missing_names) == 86
     assert "sg-225sp-breaker-spray-pray" not in bundle.legacy_missing_names
-    assert len(bundle.deferred_legacy_ids) == 153
+    # p-33 制导手枪 加进俗称表后，多出一条不在 pilot 词表里的 legacy id。
+    assert len(bundle.deferred_legacy_ids) == 154
     assert all(row.display_name == names[row.entity_id] for row in bundle.candidates)
     assert names["sg-225sp-breaker-spray-pray"] == "SG-225SP 千发百中“破裂者”"
     assert names["arc-12-blitzer"] == "ARC-12 雷霆"

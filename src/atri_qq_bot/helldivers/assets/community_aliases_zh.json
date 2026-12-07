@@ -678,6 +678,15 @@
       ]
     },
     {
+      "equipmentId": "p-33-missile-pistol",
+      "nameZh": "制导手枪",
+      "aliases": [
+        "制导手枪",
+        "P33",
+        "P-33"
+      ]
+    },
+    {
       "equipmentId": "g-11-caltrops",
       "nameZh": "G-11 铁蒺藜",
       "aliases": [
