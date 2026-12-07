@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
-  "data_version": "hd2-chat-pilot-1",
+  "data_version": "hd2-chat-pilot-2",
   "entries": [
     {
       "game_id": "hd2",
       "entity_id": "arc-12-blitzer",
-      "display_name": "ARC-12 Blitzer",
-      "language": "en",
-      "source": "https://blog.playstation.com/2024/03/07/helldivers-2-new-warbond-launches-march-14-first-look-at-new-weapons-armor-and-more/"
+      "display_name": "ARC-12 雷霆",
+      "language": "zh-Hans",
+      "source": "https://jerry114514.github.io/HD2_Wiki/weapons.html"
     },
     {
       "game_id": "hd2",
@@ -29,6 +29,139 @@
       "display_name": "SG-225SP 千发百中“破裂者”",
       "language": "zh-Hans",
       "source": "https://helldivers.wiki.gg/zh/wiki/SG-225SP_Breaker_Spray%26Pray?variant=zh-cn"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "b-1-supply-pack",
+      "display_name": "补给背包",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L216"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "sh-32-shield-generator-pack",
+      "display_name": "防护罩生成包",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L269"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "lift-850-jump-pack",
+      "display_name": "喷射背包",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L284"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "lift-182-warp-pack",
+      "display_name": "传送背包",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L277"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "gr-8-recoilless-rifle",
+      "display_name": "无后坐力炮",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L354"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "eat-17-expendable-anti-tank",
+      "display_name": "消耗性反坦克武器",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L345"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "las-99-quasar-cannon",
+      "display_name": "类星体加农炮",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L440"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "apw-1-anti-materiel-rifle",
+      "display_name": "反器材步枪",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L371"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "mg-206-heavy-machine-gun",
+      "display_name": "重机枪",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L420"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "e-at-12-anti-tank-emplacement",
+      "display_name": "反坦克炮台",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L169"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "sg-8p-punisher-plasma",
+      "display_name": "SG-8P 等离子“制裁者”",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L1062"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "gl-52-de-escalator",
+      "display_name": "缓和使者",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L406"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "eagle-500kg-bomb",
+      "display_name": "“飞鹰”500kg炸弹",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L6"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "orbital-laser",
+      "display_name": "轨道激光炮",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L124"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "orbital-railcannon-strike",
+      "display_name": "轨道炮攻击",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L146"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "orbital-walking-barrage",
+      "display_name": "轨道游走火力网",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L162"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "orbital-precision-strike",
+      "display_name": "轨道精准攻击",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L138"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "a-mls-4x-rocket-sentry",
+      "display_name": "火箭哨戒炮",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L210"
+    },
+    {
+      "game_id": "hd2",
+      "entity_id": "a-g-16-gatling-sentry",
+      "display_name": "加特林哨戒炮",
+      "language": "zh-Hans",
+      "source": "https://github.com/NO-SABA-NO-LIFE/AI-girlfriend-QQ/blob/main/src/atri_qq_bot/helldivers/assets/community_aliases_zh.json#L203"
     }
   ]
 }

@@ -43,21 +43,25 @@ def test_pilot_asset_is_offline_and_full(monkeypatch):
     names = {item.entity_id: item.display_name for item in bundle.display_names}
     keys = {(row.entity_id, row.alias_key): row for row in bundle.candidates}
 
-    assert len(names) == 10
-    assert len(keys) == len(bundle.candidates) == 28
+    assert len(names) == 42
+    assert len(keys) == len(bundle.candidates) == 106
     assert len(bundle.legacy_missing_names) == 86
     assert "sg-225sp-breaker-spray-pray" not in bundle.legacy_missing_names
-    assert len(bundle.deferred_legacy_ids) == 185
+    assert len(bundle.deferred_legacy_ids) == 153
     assert all(row.display_name == names[row.entity_id] for row in bundle.candidates)
     assert names["sg-225sp-breaker-spray-pray"] == "SG-225SP 千发百中“破裂者”"
-    assert names["arc-12-blitzer"] == "ARC-12 Blitzer"
+    assert names["arc-12-blitzer"] == "ARC-12 雷霆"
     assert keys["arc-12-blitzer", "电喷"].strength == "strong"
     assert keys["sg-225sp-breaker-spray-pray", "鸟喷"].strength == "strong"
     assert keys["front:terminids", "东线"].strength == "weak"
     assert keys["rl-77-airburst-rocket-launcher", "空爆"].strength == "weak"
     assert keys["rl-77-airburst-rocket-launcher", "rl77"].strength == "strong"
     assert keys["rl-77-airburst-rocket-launcher", "rl-77"].strength == "strong"
-    assert keys["sg-225ie-breaker-incendiary", "火喷"].strength == "weak"
+    assert keys["sg-225ie-breaker-incendiary", "火喷"].strength == "strong"
+    assert keys["b-1-supply-pack", "补包"].strength == "strong"
+    assert "高铁" in keys["m-103-supply-frv", "餐车"].exclusion_clues
+    assert "天文" in keys["las-99-quasar-cannon", "类星体"].exclusion_clues
+    assert keys["enemy:bile titan", "泰坦"].strength == "strong"
     assert ("hd2", "sg-225ie-breaker-incendiary", "火连喷") in bundle.removed
     assert all(row.alias != "火连喷" for row in bundle.candidates)
 
@@ -99,18 +103,28 @@ def test_entity_scoped_removal_applies_after_equivalence_and_overlays(bundle_dir
         data["entries"][0]["aliases"].append({
             "text": "火连喷", "strength": "weak", "context_clues": [], "exclusion_clues": [],
         })
+        overlay_alias = {
+            "text": "火连喷", "strength": "weak", "context_clues": [], "exclusion_clues": [],
+        }
+        equivalent_ids = [{
+            "entity_id": f"dionatha:{withdrawn}",
+            "source": "https://example.test/catalog",
+            "source_version": "fixture-v1",
+        }]
+        existing = next(
+            (row for row in data["entries"] if row["entity_id"] == withdrawn),
+            None,
+        )
+        if existing is not None:
+            existing["equivalent_ids"] = equivalent_ids
+            existing["aliases"] = [*existing.get("aliases", []), overlay_alias]
+            return
         data["entries"].append({
             "game_id": "hd2", "kind": "equipment", "entity_id": withdrawn,
             "review_state": "approved", "display_name": "SG-225IE 高燃“破裂者”",
             "source": "https://example.test/catalog",
-            "equivalent_ids": [{
-                "entity_id": f"dionatha:{withdrawn}",
-                "source": "https://example.test/catalog",
-                "source_version": "fixture-v1",
-            }],
-            "aliases": [{
-                "text": "火连喷", "strength": "weak", "context_clues": [], "exclusion_clues": [],
-            }],
+            "equivalent_ids": equivalent_ids,
+            "aliases": [overlay_alias],
         })
 
     edit_json(bundle_dir / CHAT_ASSET, add_equipment_equivalence)
