@@ -94,6 +94,7 @@ def _is_local_onebot_peer(websocket: Any) -> bool:
         getattr(address, "ipv4_mapped", None) and address.ipv4_mapped.is_loopback
     )
 
+
 # 戳一戳动作（指令戳人或被戳回戳）已由系统完成、但配套文字生成超时时，用
 # 这些确定性话术兜底：明确“戳已经成功”，不调用模型、不会再超时，也避免用户
 # 误以为戳失败而重复发指令。
@@ -102,6 +103,26 @@ _POKE_DONE_FALLBACK_REPLIES = (
     "好啦，戳到了戳到了，别再戳了啊。",
     "戳一下而已，我可没那么大反应。",
 )
+
+# 上游网关 5xx/断连时不能说“我想太久”：模型根本没过脑子，是中转站挂了。
+# 这种时候给一句诚实的降级话术，并用两条轮换，避免连续三条一模一样。
+_UPSTREAM_OUTAGE_FALLBACK_REPLIES = (
+    "唔……我这边接口抽了一下，没接住。等会儿再喊我一声？",
+    "……先等一下，我这边线路抖了一下。过会儿再叫我。",
+)
+_UPSTREAM_OUTAGE_MARKERS = (
+    "HTTPStatusError",
+    "Server error",
+    "ConnectError",
+    "RemoteProtocolError",
+    "Upstream",
+)
+
+
+def _is_upstream_outage_failure(reason: str) -> bool:
+    text = str(reason or "")
+    return any(marker in text for marker in _UPSTREAM_OUTAGE_MARKERS)
+
 
 # 主动搭话的「认领」有效期：从通过模型门到真正发出这段时间，同一群不允许再开第二次
 # 判定。正常发送成功/明确失败都会立刻结束认领；这里只兜住异常路径，防止永久占位。
@@ -1205,6 +1226,8 @@ class OneBotEventMixin:
             # 俏皮话，而不是让用户以为戳失败而重复发指令。
             if poke_action_done or poke_back_done:
                 fallback_text = random.choice(_POKE_DONE_FALLBACK_REPLIES)
+            elif _is_upstream_outage_failure(reason):
+                fallback_text = random.choice(_UPSTREAM_OUTAGE_FALLBACK_REPLIES)
             else:
                 fallback_text = "唔……这轮我想太久，脑袋卡了一下。你再说一遍？"
             try:
