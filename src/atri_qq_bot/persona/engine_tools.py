@@ -1028,6 +1028,19 @@ class EngineToolsMixin:
         for candidate in candidates:
             attempt_plan.extend([candidate] * per_model_attempts)
 
+        # 上游网关 5xx/429 属于临时故障，和超时一样值得重试、也值得换模型；
+        # 4xx 是请求本身有问题，换模型也救不回来，直接抛出。
+        # 生产事故：中转站连续 502 十一分钟，原来的代码只捕获 TransportError，
+        # HTTPStatusError 直接击穿备用链，用户连续收到三次“想太久”。
+        retryable_status = frozenset({408, 409, 425, 429, 500, 502, 503, 504})
+
+        def is_retryable_status_error(exc: httpx.HTTPStatusError) -> bool:
+            response = getattr(exc, "response", None)
+            return bool(
+                response is not None
+                and response.status_code in retryable_status
+            )
+
         def guard_completion(
             completion: dict[str, Any], model: str, *, streamed: bool
         ) -> dict[str, Any]:
@@ -1123,6 +1136,11 @@ class EngineToolsMixin:
                     return await send_candidate(
                         request_payload, model, base_url, candidate_timeout
                     )
+                except httpx.HTTPStatusError as exc:
+                    if not is_retryable_status_error(exc):
+                        raise
+                    last_exc = exc
+                    continue
                 except httpx.TransportError as exc:
                     # ReadTimeout/ConnectError 等：还有尝试就继续（同模型重试或
                     # 切备用），全部受同一个 50s deadline 约束。
@@ -1224,6 +1242,10 @@ class EngineToolsMixin:
                             if _is_local_ollama_endpoint(base_url):
                                 return await send_bounded_local(request_payload, model, base_url, attempt_deadline)
                             return await send_candidate(request_payload, model, base_url, attempt_seconds)
+                    except httpx.HTTPStatusError as exc:
+                        if not is_retryable_status_error(exc):
+                            raise
+                        last_exc = exc
                     except (TimeoutError, httpx.TransportError) as exc:
                         last_exc = exc
                     finally:

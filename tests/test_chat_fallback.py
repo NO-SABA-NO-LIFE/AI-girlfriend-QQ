@@ -377,3 +377,110 @@ def test_unsolicited_streaming_tool_call_retries_non_stream(monkeypatch):
     }
     # 一次流式（未请求工具却返回工具调用）被判定损坏，随后一次非流式重发成功。
     assert seen == {"stream": 1, "post": 1}
+
+
+class _StatusStream:
+    """模拟网关在 SSE 握手阶段直接返回 5xx/4xx。"""
+
+    def __init__(self, status_code: int, url: str):
+        self._request = httpx.Request("POST", url)
+        self._response = httpx.Response(
+            status_code, request=self._request, text="gateway error"
+        )
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return False
+
+    async def aread(self) -> bytes:
+        return b"gateway error"
+
+    def raise_for_status(self):
+        raise httpx.HTTPStatusError(
+            f"{self._response.status_code}",
+            request=self._request,
+            response=self._response,
+        )
+
+    async def aiter_lines(self):
+        if False:  # pragma: no cover - 仅为让本方法成为异步生成器
+            yield ""
+
+
+def _install_status_fake(monkeypatch, *, seen, status, status_models):
+    ok_line = "data: " + json.dumps(
+        {"choices": [{"index": 0,
+                     "delta": {"content": "备用回复"},
+                     "finish_reason": "stop"}]}
+    )
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            self.timeout = SimpleNamespace(read=kwargs.get("timeout"))
+
+        def stream(self, method, url, headers, json, timeout=None):
+            model = json["model"]
+            seen["models"].append(model)
+            seen["timeouts"].append(timeout)
+            if model in status_models:
+                return _StatusStream(status, url)
+            return _FakeStream([ok_line, "data: [DONE]"])
+
+    monkeypatch.setattr(httpx, "AsyncClient", FakeAsyncClient)
+    return FakeAsyncClient(timeout=25.0)
+
+
+def test_fallback_model_used_after_primary_502(monkeypatch):
+    seen = {"models": [], "timeouts": []}
+    outer = _install_status_fake(
+        monkeypatch, seen=seen, status=502, status_models={PRIMARY}
+    )
+    engine = _engine(openai_fallback_models=(FALLBACK1,))
+    payload = {"model": PRIMARY, "messages": [{"role": "user", "content": "x"}]}
+
+    result = asyncio.run(
+        engine._post_chat_completion(outer, {"Authorization": "Bearer k"}, payload)
+    )
+    assert result["choices"][0]["message"]["content"] == "备用回复"
+    # 502 和超时一样属于临时故障：主模型重试一次，再切备用。
+    assert seen["models"] == [PRIMARY, PRIMARY, FALLBACK1]
+
+
+def test_client_error_400_is_not_retried_or_failed_over(monkeypatch):
+    seen = {"models": [], "timeouts": []}
+    outer = _install_status_fake(
+        monkeypatch, seen=seen, status=400, status_models={PRIMARY}
+    )
+    engine = _engine(openai_fallback_models=(FALLBACK1,))
+    payload = {"model": PRIMARY, "messages": [{"role": "user", "content": "x"}]}
+
+    with pytest.raises(httpx.HTTPStatusError):
+        asyncio.run(
+            engine._post_chat_completion(outer, {"Authorization": "Bearer k"}, payload)
+        )
+    # 请求本身有问题，换模型救不回来，不该烧掉备用链的预算。
+    assert seen["models"] == [PRIMARY]
+
+
+def test_bounded_budget_path_also_fails_over_on_502(monkeypatch):
+    import time
+
+    from atri_qq_bot.persona.input_helpers import ChatRequestBudget
+
+    seen = {"models": [], "timeouts": []}
+    outer = _install_status_fake(
+        monkeypatch, seen=seen, status=502, status_models={PRIMARY}
+    )
+    engine = _engine(openai_fallback_models=(FALLBACK1,))
+    payload = {"model": PRIMARY, "messages": [{"role": "user", "content": "x"}]}
+    budget = ChatRequestBudget(deadline=time.monotonic() + 60.0)
+
+    result = asyncio.run(
+        engine._post_chat_completion(
+            outer, {"Authorization": "Bearer k"}, payload, request_budget=budget
+        )
+    )
+    assert result["choices"][0]["message"]["content"] == "备用回复"
+    assert FALLBACK1 in seen["models"]
