@@ -534,6 +534,16 @@ def _official_name_keys() -> frozenset[str]:
     return frozenset(key for key, _ in _normalized_official_names())
 
 
+@lru_cache(maxsize=1)
+def _anchor_required_alias_keys() -> frozenset[str]:
+    """俗称表里登记过的两字短名，同样需要游戏语境锚点才认。"""
+    from ..helldivers.clients.arsenal_client import (
+        load_anchor_required_aliases,
+    )
+
+    return load_anchor_required_aliases()
+
+
 def _contains_hint_name(text: str) -> bool:
     """句子里是否出现了已知条目名（俗称或官方名）。
 
@@ -598,8 +608,12 @@ def detect_hd2_entity_hint(text: str) -> str | None:
     for key, name in _normalized_hint_names():
         if key not in compact:
             continue
-        # 官方名里的两字短词先过上下文锚点，避免“热狗多少钱”这类误触。
-        if key in _official_name_keys() and len(key) < 3 and not anchor_ok:
+        # 官方名/官方短名里的两字词先过上下文锚点，避免“热狗多少钱”这类误触。
+        if (
+            (key in _official_name_keys() or key in _anchor_required_alias_keys())
+            and len(key) < 3
+            and not anchor_ok
+        ):
             continue
         # “Apex”这类同名英文词没有游戏或数值锚点时不认。
         if key in _HD2_CONTEXT_REQUIRED_ALIASES and not anchor_ok:

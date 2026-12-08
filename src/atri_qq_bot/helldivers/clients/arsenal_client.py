@@ -376,6 +376,32 @@ def load_local_aliases() -> dict[str, list[str]]:
 
 
 @lru_cache(maxsize=1)
+def load_anchor_required_aliases() -> frozenset[str]:
+    """官方名里过于短、需要游戏语境才认的别名（归一化键）。
+
+    两字短名（野狼/雷霆/主宰/修正…）单独出现时和日常词难以区分，自然语言
+    触发要等到句子里有“数据/武器/绝地潜兵”这类锚点才认；数据卡检索不受影响。
+    """
+    try:
+        payload = json.loads(LOCAL_ALIASES_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("读取短名门槛表失败: %s", exc)
+        return frozenset()
+    if not isinstance(payload, dict):
+        return frozenset()
+    rows = payload.get("anchorAliases")
+    if not isinstance(rows, list):
+        return frozenset()
+    keys = set()
+    for name in rows:
+        if isinstance(name, str):
+            key = normalize_query(name)
+            if key:
+                keys.add(key)
+    return frozenset(keys)
+
+
+@lru_cache(maxsize=1)
 def load_local_alias_removals() -> dict[str, list[str]]:
     """Load explicit removals for aliases inherited from the upstream file."""
     try:
