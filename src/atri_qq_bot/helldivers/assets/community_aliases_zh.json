@@ -1,6 +1,6 @@
 {
-  "version": "2026-11-29.11",
-  "source": "Atri local curated Chinese community nicknames; official Simplified names for new items cross-checked against helldivers.wiki.gg zh wiki (1.007.203)",
+  "version": "2026-12-08.1",
+  "source": "Atri local curated Chinese community nicknames; official Simplified names cross-checked against helldivers.wiki.gg zh wiki (allpages, 3502 titles)",
   "entries": [
     {
       "equipmentId": "eagle-500kg-bomb",
@@ -176,14 +176,22 @@
       "equipmentId": "e-gl-21-grenadier-battlement",
       "aliases": [
         "榴弹墙",
-        "掷弹墙"
+        "掷弹墙",
+        "掷弹兵防护墙",
+        "E/GL-21 掷弹兵防卫墙",
+        "掷弹兵防卫墙",
+        "E/GL-21"
       ]
     },
     {
       "equipmentId": "a-m-23-ems-mortar-sentry",
       "aliases": [
         "EMP迫击炮",
-        "电磁迫击炮"
+        "电磁迫击炮",
+        "电磁冲击波哨戒炮",
+        "A/M-23 电磁冲击波迫击哨戒炮",
+        "电磁冲击波迫击哨戒炮",
+        "A/M-23"
       ]
     },
     {
@@ -240,7 +248,11 @@
       "equipmentId": "exo-49-emancipator-exosuit",
       "aliases": [
         "解放者机甲",
-        "机炮机甲"
+        "机炮机甲",
+        "“解放者”外骨骼机甲",
+        "EXO-49 “解放者”外骨骼装甲",
+        "“解放者”外骨骼装甲",
+        "EXO-49"
       ]
     },
     {
@@ -270,7 +282,11 @@
       "aliases": [
         "蛋盾",
         "护盾背包",
-        "护盾包"
+        "护盾包",
+        "防护罩生成器",
+        "SH-32 防护罩生成包",
+        "防护罩生成包",
+        "SH-32"
       ]
     },
     {
@@ -284,7 +300,11 @@
       "equipmentId": "lift-850-jump-pack",
       "aliases": [
         "跳包",
-        "喷包"
+        "喷包",
+        "喷气背包",
+        "LIFT-850 喷射背包",
+        "喷射背包",
+        "LIFT-850"
       ]
     },
     {
@@ -536,32 +556,47 @@
       "equipmentId": "g-3-smoke",
       "aliases": [
         "烟雾雷",
-        "烟雷"
+        "烟雷",
+        "烟雾弹",
+        "G-3 烟雾弹",
+        "G-3"
       ]
     },
     {
       "equipmentId": "g-16-impact",
       "aliases": [
-        "摔炮"
+        "摔炮",
+        "冲击弹",
+        "G-16 冲击弹",
+        "G-16"
       ]
     },
     {
       "equipmentId": "g-109-urchin",
       "aliases": [
-        "电雷"
+        "电雷",
+        "海胆",
+        "G-109 海胆",
+        "G-109"
       ]
     },
     {
       "equipmentId": "g-123-thermite",
       "aliases": [
         "铝热剂",
-        "仙女棒"
+        "仙女棒",
+        "铝热弹",
+        "G-123 铝热剂",
+        "G-123"
       ]
     },
     {
       "equipmentId": "g-sh-39-shield",
       "aliases": [
-        "护盾雷"
+        "护盾雷",
+        "盾雷",
+        "G/SH-39 盾雷",
+        "G/SH-39"
       ]
     },
     {
@@ -575,26 +610,38 @@
     {
       "equipmentId": "p-4-senator",
       "aliases": [
-        "左轮"
+        "左轮",
+        "参议员",
+        "P-4 参议员",
+        "P-4"
       ]
     },
     {
       "equipmentId": "p-113-verdict",
       "aliases": [
-        "沙鹰"
+        "沙鹰",
+        "裁决",
+        "P-113 裁决",
+        "P-113"
       ]
     },
     {
       "equipmentId": "las-58-talon",
       "aliases": [
         "香蕉左轮",
-        "激光左轮"
+        "激光左轮",
+        "猛爪",
+        "LAS-58 猛爪",
+        "LAS-58"
       ]
     },
     {
       "equipmentId": "ted-63-dynamite",
       "aliases": [
-        "C4"
+        "C4",
+        "炸药",
+        "TED-63 炸药",
+        "TED-63"
       ]
     },
     {
@@ -1027,19 +1074,28 @@
     {
       "equipmentId": "arc-12-blitzer",
       "aliases": [
-        "电喷"
+        "电喷",
+        "雷霆",
+        "ARC-12 雷霆",
+        "ARC-12"
       ]
     },
     {
       "equipmentId": "r-63-diligence",
       "aliases": [
-        "小勤勉"
+        "小勤勉",
+        "勤勉",
+        "R-63 勤勉",
+        "R-63"
       ]
     },
     {
       "equipmentId": "r-63cs-diligence-counter-sniper",
       "aliases": [
-        "大勤勉"
+        "大勤勉",
+        "反狙击“勤勉”",
+        "R-63CS 反狙击“勤勉”",
+        "R-63CS"
       ]
     },
     {
@@ -1048,13 +1104,19 @@
         "副手喷",
         "三连喷",
         "三管喷",
-        "三眼喷"
+        "三眼喷",
+        "游击兵",
+        "SG-22 游击兵",
+        "SG-22"
       ]
     },
     {
       "equipmentId": "sg-225ie-breaker-incendiary",
       "aliases": [
-        "火喷"
+        "火喷",
+        "高燃“破裂者”",
+        "SG-225IE 高燃“破裂者”",
+        "SG-225IE"
       ],
       "removedAliases": [
         "火连喷"
@@ -1063,14 +1125,21 @@
     {
       "equipmentId": "sg-225sp-breaker-spray-pray",
       "aliases": [
-        "鸟喷"
+        "鸟喷",
+        "弥漫与祷告的“破裂者”",
+        "SG-225SP 千发百中“破裂者”",
+        "千发百中“破裂者”",
+        "SG-225SP"
       ],
       "nameZh": "SG-225SP 千发百中“破裂者”"
     },
     {
       "equipmentId": "sg-8p-punisher-plasma",
       "aliases": [
-        "离子喷"
+        "离子喷",
+        "等离子“制裁者”",
+        "SG-8P 等离子“制裁者”",
+        "SG-8P"
       ]
     },
     {
@@ -1559,6 +1628,562 @@
         "小蜘蛛"
       ],
       "nameZh": "毒瘴食腐虫"
+    },
+    {
+      "equipmentId": "ar-2-coyote",
+      "aliases": [
+        "野狼",
+        "AR-2 野狼",
+        "AR-2"
+      ]
+    },
+    {
+      "equipmentId": "ar-23-liberator",
+      "aliases": [
+        "解放者",
+        "AR-23 解放者",
+        "AR-23"
+      ]
+    },
+    {
+      "equipmentId": "ar-23a-liberator-carbine",
+      "aliases": [
+        "“解放者”卡宾枪",
+        "AR-23A “解放者”卡宾枪",
+        "AR-23A"
+      ]
+    },
+    {
+      "equipmentId": "ar-23c-liberator-concussive",
+      "aliases": [
+        "震荡“解放者”",
+        "AR-23C 震荡“解放者”",
+        "AR-23C"
+      ]
+    },
+    {
+      "equipmentId": "ar-23p-liberator-penetrator",
+      "aliases": [
+        "穿甲“解放者”",
+        "AR-23P 穿甲“解放者”",
+        "AR-23P"
+      ]
+    },
+    {
+      "equipmentId": "ar-32-pacifier",
+      "aliases": [
+        "安抚者",
+        "AR-32 安抚者",
+        "AR-32"
+      ]
+    },
+    {
+      "equipmentId": "ar-59-suppressor",
+      "aliases": [
+        "消音器",
+        "AR-59 消音器",
+        "AR-59"
+      ]
+    },
+    {
+      "equipmentId": "ar-61-tenderizer",
+      "aliases": [
+        "肉锤",
+        "AR-61 肉锤",
+        "AR-61"
+      ]
+    },
+    {
+      "equipmentId": "ar-gl-21-one-two",
+      "aliases": [
+        "幺二",
+        "AR/GL-21 幺二",
+        "AR/GL-21"
+      ]
+    },
+    {
+      "equipmentId": "br-14-adjudicator",
+      "aliases": [
+        "审判者",
+        "BR-14 审判者",
+        "BR-14"
+      ]
+    },
+    {
+      "equipmentId": "cb-9-exploding-crossbow",
+      "aliases": [
+        "爆燃弩",
+        "CB-9 爆燃弩",
+        "CB-9"
+      ]
+    },
+    {
+      "equipmentId": "dbs-2-double-freedom",
+      "aliases": [
+        "双重自由",
+        "DBS-2 双重自由",
+        "DBS-2"
+      ]
+    },
+    {
+      "equipmentId": "flam-66-torcher",
+      "aliases": [
+        "火炬手",
+        "FLAM-66 火炬手",
+        "FLAM-66"
+      ]
+    },
+    {
+      "equipmentId": "jar-5-dominator",
+      "aliases": [
+        "主宰",
+        "JAR-5 主宰",
+        "JAR-5"
+      ]
+    },
+    {
+      "equipmentId": "las-16-sickle",
+      "aliases": [
+        "镰刀",
+        "LAS-16 镰刀",
+        "LAS-16"
+      ]
+    },
+    {
+      "equipmentId": "las-17-double-edge-sickle",
+      "aliases": [
+        "双刃镰刀",
+        "LAS-17 双刃镰刀",
+        "LAS-17"
+      ]
+    },
+    {
+      "equipmentId": "las-5-scythe",
+      "aliases": [
+        "长柄镰",
+        "LAS-5 长柄镰",
+        "LAS-5"
+      ]
+    },
+    {
+      "equipmentId": "m7s-smg",
+      "aliases": [
+        "M7S冲锋枪",
+        "M7S SMG",
+        "M7S"
+      ]
+    },
+    {
+      "equipmentId": "m90a-shotgun",
+      "aliases": [
+        "M90A霰弹枪",
+        "M90A"
+      ]
+    },
+    {
+      "equipmentId": "ma5c-assault-rifle",
+      "aliases": [
+        "MA5C突击步枪",
+        "MA5C"
+      ]
+    },
+    {
+      "equipmentId": "mp-98-knight",
+      "aliases": [
+        "骑士",
+        "MP-98 骑士",
+        "MP-98"
+      ]
+    },
+    {
+      "equipmentId": "plas-1-scorcher",
+      "aliases": [
+        "焦土",
+        "PLAS-1 焦土",
+        "PLAS-1"
+      ]
+    },
+    {
+      "equipmentId": "plas-101-purifier",
+      "aliases": [
+        "净化者",
+        "PLAS-101 净化者",
+        "PLAS-101"
+      ]
+    },
+    {
+      "equipmentId": "plas-39-accelerator-rifle",
+      "aliases": [
+        "加速步枪",
+        "PLAS-39 加速步枪",
+        "PLAS-39"
+      ]
+    },
+    {
+      "equipmentId": "r-2-amendment",
+      "aliases": [
+        "修正",
+        "R-2 修正",
+        "R-2"
+      ]
+    },
+    {
+      "equipmentId": "r-2124-constitution",
+      "aliases": [
+        "宪法",
+        "R-2124 宪法",
+        "R-2124"
+      ]
+    },
+    {
+      "equipmentId": "r-36-eruptor",
+      "aliases": [
+        "爆裂铳",
+        "R-36 爆裂铳",
+        "R-36"
+      ]
+    },
+    {
+      "equipmentId": "r-4-hyena",
+      "aliases": [
+        "鬣狗",
+        "R-4 鬣狗",
+        "R-4"
+      ]
+    },
+    {
+      "equipmentId": "r-6-deadeye",
+      "aliases": [
+        "鹰眼",
+        "R-6 鹰眼",
+        "R-6"
+      ]
+    },
+    {
+      "equipmentId": "r-72-censor",
+      "aliases": [
+        "审查官",
+        "R-72 审查官",
+        "R-72"
+      ]
+    },
+    {
+      "equipmentId": "sg-20-halt",
+      "aliases": [
+        "止息",
+        "SG-20 止息",
+        "SG-20"
+      ]
+    },
+    {
+      "equipmentId": "sg-225-breaker",
+      "aliases": [
+        "破裂者",
+        "SG-225 破裂者",
+        "SG-225"
+      ]
+    },
+    {
+      "equipmentId": "sg-451-cookout",
+      "aliases": [
+        "野炊",
+        "SG-451 野炊",
+        "SG-451"
+      ]
+    },
+    {
+      "equipmentId": "sg-8-punisher",
+      "aliases": [
+        "制裁者",
+        "SG-8 制裁者",
+        "SG-8"
+      ]
+    },
+    {
+      "equipmentId": "sg-8s-slugger",
+      "aliases": [
+        "重炮手",
+        "SG-8S 重炮手",
+        "SG-8S"
+      ]
+    },
+    {
+      "equipmentId": "sg-97-sweeper",
+      "aliases": [
+        "扫荡者",
+        "SG-97 扫荡者",
+        "SG-97"
+      ]
+    },
+    {
+      "equipmentId": "smg-32-reprimand",
+      "aliases": [
+        "训斥",
+        "SMG-32 训斥",
+        "SMG-32"
+      ]
+    },
+    {
+      "equipmentId": "smg-37-defender",
+      "aliases": [
+        "防卫者",
+        "SMG-37 防卫者",
+        "SMG-37"
+      ]
+    },
+    {
+      "equipmentId": "smg-72-pummeler",
+      "aliases": [
+        "暴击斗士",
+        "SMG-72 暴击斗士",
+        "SMG-72"
+      ]
+    },
+    {
+      "equipmentId": "smg-flam-34-stoker",
+      "aliases": [
+        "司炉者",
+        "SMG/FLAM-34 司炉者",
+        "SMG/FLAM-34"
+      ]
+    },
+    {
+      "equipmentId": "sta-11-smg",
+      "aliases": [
+        "StA-11冲锋枪",
+        "StA-11 SMG",
+        "StA-11"
+      ]
+    },
+    {
+      "equipmentId": "sta-52-assault-rifle",
+      "aliases": [
+        "StA-52突击步枪",
+        "StA-52"
+      ]
+    },
+    {
+      "equipmentId": "vg-70-variable",
+      "aliases": [
+        "变数",
+        "VG-70 变数",
+        "VG-70"
+      ]
+    },
+    {
+      "equipmentId": "cqc-2-saber",
+      "aliases": [
+        "军刀",
+        "CQC-2 军刀",
+        "CQC-2"
+      ]
+    },
+    {
+      "equipmentId": "cqc-30-stun-baton",
+      "aliases": [
+        "眩晕短棍",
+        "CQC-30 眩晕短棍",
+        "CQC-30"
+      ]
+    },
+    {
+      "equipmentId": "cqc-42-machete",
+      "aliases": [
+        "砍刀",
+        "CQC-42 砍刀",
+        "CQC-42"
+      ]
+    },
+    {
+      "equipmentId": "cqc-5-combat-hatchet",
+      "aliases": [
+        "战斗短柄斧",
+        "CQC-5 战斗短柄斧",
+        "CQC-5"
+      ]
+    },
+    {
+      "equipmentId": "cqc-73-entrenchment-tool",
+      "aliases": [
+        "堑壕工具",
+        "CQC-73 堑壕工具",
+        "CQC-73"
+      ]
+    },
+    {
+      "equipmentId": "las-7-dagger",
+      "aliases": [
+        "匕首",
+        "LAS-7 匕首",
+        "LAS-7"
+      ]
+    },
+    {
+      "equipmentId": "m6c-socom-pistol",
+      "aliases": [
+        "M6C/特种作战",
+        "M6C/特种作战 手枪"
+      ]
+    },
+    {
+      "equipmentId": "p-11-stim-pistol",
+      "aliases": [
+        "治疗剂手枪",
+        "P-11 治疗剂手枪",
+        "P-11"
+      ]
+    },
+    {
+      "equipmentId": "p-19-redeemer",
+      "aliases": [
+        "救世主",
+        "P-19 救世主",
+        "P-19"
+      ]
+    },
+    {
+      "equipmentId": "p-2-peacemaker",
+      "aliases": [
+        "和平制造者",
+        "P-2 和平制造者",
+        "P-2"
+      ]
+    },
+    {
+      "equipmentId": "p-35-re-educator",
+      "aliases": [
+        "思想改造",
+        "P-35 思想改造",
+        "P-35"
+      ]
+    },
+    {
+      "equipmentId": "p-69-veto",
+      "aliases": [
+        "否决者",
+        "P-69 否决者",
+        "P-69"
+      ]
+    },
+    {
+      "equipmentId": "p-72-crisper",
+      "aliases": [
+        "迅击",
+        "P-72 迅击",
+        "P-72"
+      ]
+    },
+    {
+      "equipmentId": "p-92-warrant",
+      "aliases": [
+        "法令",
+        "P-92 法令",
+        "P-92"
+      ]
+    },
+    {
+      "equipmentId": "plas-15-loyalist",
+      "aliases": [
+        "忠诚者",
+        "PLAS-15 忠诚者",
+        "PLAS-15"
+      ]
+    },
+    {
+      "equipmentId": "g-10-incendiary",
+      "aliases": [
+        "燃烧弹",
+        "G-10 燃烧弹",
+        "G-10"
+      ]
+    },
+    {
+      "equipmentId": "g-13-incendiary-impact",
+      "aliases": [
+        "燃烧冲击弹",
+        "G-13 燃烧冲击弹",
+        "G-13"
+      ]
+    },
+    {
+      "equipmentId": "g-142-pyrotech",
+      "aliases": [
+        "烟花术",
+        "G-142 烟花术",
+        "G-142"
+      ]
+    },
+    {
+      "equipmentId": "g-23-stun",
+      "aliases": [
+        "眩晕弹",
+        "G-23 眩晕弹",
+        "G-23"
+      ]
+    },
+    {
+      "equipmentId": "g-31-arc",
+      "aliases": [
+        "电弧",
+        "G-31 电弧",
+        "G-31"
+      ]
+    },
+    {
+      "equipmentId": "g-50-seeker",
+      "aliases": [
+        "寻踪者",
+        "G-50 寻踪者",
+        "G-50"
+      ]
+    },
+    {
+      "equipmentId": "g-7-pineapple",
+      "aliases": [
+        "菠萝",
+        "G-7 菠萝",
+        "G-7"
+      ]
+    },
+    {
+      "equipmentId": "g-89-smokescreen",
+      "aliases": [
+        "烟幕",
+        "G-89 烟幕",
+        "G-89"
+      ]
+    },
+    {
+      "equipmentId": "k-2-throwing-knife",
+      "aliases": [
+        "飞刀",
+        "K-2 飞刀",
+        "K-2"
+      ]
+    },
+    {
+      "equipmentId": "tm-1-lure-mine",
+      "aliases": [
+        "诱饵地雷",
+        "TM-1 诱饵地雷",
+        "TM-1"
+      ]
+    },
+    {
+      "equipmentId": "cqc-72-entrenchment-tool",
+      "aliases": [
+        "堑壕工具",
+        "CQC-72 堑壕工具",
+        "CQC-72"
+      ]
+    },
+    {
+      "equipmentId": "sg-88-break-action-shotgun",
+      "aliases": [
+        "中折式霰弹枪",
+        "SG-88 中折式霰弹枪",
+        "SG-88"
+      ]
     }
   ],
   "preferred": {
@@ -1568,5 +2193,46 @@
   },
   "preferredKinds": {
     "坦克": "equipment"
-  }
+  },
+  "anchorAliases": [
+    "G-3",
+    "G-7",
+    "K-2",
+    "P-2",
+    "P-4",
+    "R-2",
+    "R-4",
+    "R-6",
+    "主宰",
+    "修正",
+    "军刀",
+    "勤勉",
+    "匕首",
+    "变数",
+    "宪法",
+    "幺二",
+    "止息",
+    "法令",
+    "海胆",
+    "炸药",
+    "烟幕",
+    "焦土",
+    "猛爪",
+    "电弧",
+    "盾雷",
+    "砍刀",
+    "肉锤",
+    "菠萝",
+    "裁决",
+    "训斥",
+    "迅击",
+    "野炊",
+    "野狼",
+    "镰刀",
+    "雷霆",
+    "飞刀",
+    "骑士",
+    "鬣狗",
+    "鹰眼"
+  ]
 }

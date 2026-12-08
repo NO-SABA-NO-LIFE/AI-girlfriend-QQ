@@ -184,7 +184,13 @@ def test_local_alias_removals_clear_upstream_only() -> None:
 
     candidate = client._primary_candidate(catalog, upstream)
 
-    assert candidate._aliases["sg-225ie-breaker-incendiary"] == ["火喷"]
+    # 2026-12-08 起该条目还收有官方名与型号（wiki 核对），排除项只负责清掉上游名。
+    assert candidate._aliases["sg-225ie-breaker-incendiary"] == [
+        "火喷",
+        "高燃“破裂者”",
+        "SG-225IE 高燃“破裂者”",
+        "SG-225IE",
+    ]
     assert candidate.search("火连喷") == []
 
 

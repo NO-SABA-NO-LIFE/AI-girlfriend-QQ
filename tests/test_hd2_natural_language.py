@@ -179,6 +179,27 @@ def test_detect_hint_accepts_wiki_for_unofficial_names() -> None:
     assert detect_hd2_command_hint("我查了百度百科") is None
 
 
+def test_detect_hint_maps_wiki_official_names_of_weapons() -> None:
+    # 2026-12-08 补齐的官方名/型号，问数据时必须有确定性命中。
+    assert detect_hd2_entity_hint("野狼数据") == "野狼"
+    assert detect_hd2_entity_hint("LIFT-850 喷射背包数据") == "LIFT-850 喷射背包"
+    assert detect_hd2_entity_hint("千发百中“破裂者”面板") == "千发百中“破裂者”"
+    assert detect_hd2_entity_hint("G-123 铝热剂数据") == "G-123 铝热剂"
+    assert detect_hd2_entity_hint("中折式霰弹枪数据") == "中折式霰弹枪"
+    assert detect_hd2_entity_hint("盾雷数据") == "盾雷"
+    # 反坦克步枪等没有前缀的型号也能直接认（M7S/MA5C 不在原正则前缀里）。
+    assert detect_hd2_entity_hint("M7S数据") == "M7S"
+
+
+def test_detect_hint_two_char_official_names_need_anchor() -> None:
+    # 两字官方名是日常词，单独问“怎么样”不认，避免误触。
+    assert detect_hd2_entity_hint("野狼怎么样") is None
+    assert detect_hd2_entity_hint("主宰怎么样") is None
+    # 同一句话里带游戏锚点（打虫）才认。
+    assert detect_hd2_entity_hint("野狼打虫怎么样") == "野狼"
+    assert detect_hd2_entity_hint("主宰数据") == "主宰"
+
+
 def test_detect_hint_every_keyword_resolves_to_its_command() -> None:
     from atri_qq_bot.llm_tools.hd2_intent import (
         HD2_CANONICAL_COMMANDS,

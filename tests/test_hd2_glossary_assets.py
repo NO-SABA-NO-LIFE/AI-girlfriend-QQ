@@ -44,11 +44,12 @@ def test_pilot_asset_is_offline_and_full(monkeypatch):
     keys = {(row.entity_id, row.alias_key): row for row in bundle.candidates}
 
     assert len(names) == 42
-    assert len(keys) == len(bundle.candidates) == 106
-    assert len(bundle.legacy_missing_names) == 86
+    # 2026-12-08 把 91 条官方名/型号补进俗称表后，pilot 词表随之多了 20 个别名键。
+    assert len(keys) == len(bundle.candidates) == 126
+    assert len(bundle.legacy_missing_names) == 156
     assert "sg-225sp-breaker-spray-pray" not in bundle.legacy_missing_names
-    # p-33 制导手枪 加进俗称表后，多出一条不在 pilot 词表里的 legacy id。
-    assert len(bundle.deferred_legacy_ids) == 154
+    # 补表后新增的 70 个装备 id 不在 pilot 词表里，legacy 待覆盖数由 154 增至 224。
+    assert len(bundle.deferred_legacy_ids) == 224
     assert all(row.display_name == names[row.entity_id] for row in bundle.candidates)
     assert names["sg-225sp-breaker-spray-pray"] == "SG-225SP 千发百中“破裂者”"
     assert names["arc-12-blitzer"] == "ARC-12 雷霆"
