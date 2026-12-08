@@ -184,7 +184,7 @@ def test_detect_hint_maps_wiki_official_names_of_weapons() -> None:
     assert detect_hd2_entity_hint("野狼数据") == "野狼"
     assert detect_hd2_entity_hint("LIFT-850 喷射背包数据") == "LIFT-850 喷射背包"
     assert detect_hd2_entity_hint("千发百中“破裂者”面板") == "千发百中“破裂者”"
-    assert detect_hd2_entity_hint("G-123 铝热剂数据") == "G-123 铝热剂"
+    assert detect_hd2_entity_hint("G-123 铝热弹数据") == "G-123 铝热弹"
     assert detect_hd2_entity_hint("中折式霰弹枪数据") == "中折式霰弹枪"
     assert detect_hd2_entity_hint("盾雷数据") == "盾雷"
     # 反坦克步枪等没有前缀的型号也能直接认（M7S/MA5C 不在原正则前缀里）。

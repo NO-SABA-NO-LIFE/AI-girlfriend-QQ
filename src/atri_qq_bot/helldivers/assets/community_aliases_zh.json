@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-08.1",
+  "version": "2026-12-08.2",
   "source": "Atri local curated Chinese community nicknames; official Simplified names cross-checked against helldivers.wiki.gg zh wiki (allpages, 3502 titles)",
   "entries": [
     {
@@ -586,7 +586,7 @@
         "铝热剂",
         "仙女棒",
         "铝热弹",
-        "G-123 铝热剂",
+        "G-123 铝热弹",
         "G-123"
       ]
     },
@@ -1769,7 +1769,7 @@
       "equipmentId": "m7s-smg",
       "aliases": [
         "M7S冲锋枪",
-        "M7S SMG",
+        "M7S 冲锋枪",
         "M7S"
       ]
     },
@@ -1951,7 +1951,7 @@
       "equipmentId": "sta-11-smg",
       "aliases": [
         "StA-11冲锋枪",
-        "StA-11 SMG",
+        "StA-11 冲锋枪",
         "StA-11"
       ]
     },
@@ -2183,6 +2183,78 @@
         "中折式霰弹枪",
         "SG-88 中折式霰弹枪",
         "SG-88"
+      ]
+    },
+    {
+      "equipmentId": "las-13-trident",
+      "nameZh": "LAS-13 三叉戟",
+      "aliases": [
+        "三叉戟",
+        "LAS-13",
+        "LAS13",
+        "LAS-13 三叉戟"
+      ]
+    },
+    {
+      "equipmentId": "r-40-k-hot-shot-marksman-rifle",
+      "nameZh": "R/40-K 高能精确射手步枪",
+      "aliases": [
+        "高能精确射手步枪",
+        "高能精确射手",
+        "R/40-K",
+        "R40K",
+        "R/40-K 高能精确射手步枪"
+      ]
+    },
+    {
+      "equipmentId": "smg-203-gallant",
+      "nameZh": "SMG-203 英勇无畏",
+      "aliases": [
+        "英勇无畏",
+        "SMG-203",
+        "SMG203",
+        "SMG-203 英勇无畏"
+      ]
+    },
+    {
+      "equipmentId": "gp-31-grenade-pistol",
+      "nameZh": "GP-31 榴弹手枪",
+      "aliases": [
+        "榴弹手枪",
+        "GP-31",
+        "GP31",
+        "GP-31 榴弹手枪"
+      ]
+    },
+    {
+      "equipmentId": "p-40-k-bolt-pistol",
+      "nameZh": "P/40-K 爆弹手枪",
+      "aliases": [
+        "爆弹手枪",
+        "P/40-K",
+        "P40K",
+        "P/40-K 爆弹手枪"
+      ]
+    },
+    {
+      "equipmentId": "g-48-giga-grenade",
+      "nameZh": "G-48 千兆级榴弹",
+      "aliases": [
+        "千兆级榴弹",
+        "千兆榴弹",
+        "G-48",
+        "G48",
+        "G-48 千兆级榴弹"
+      ]
+    },
+    {
+      "equipmentId": "g-40-k-melta-mine",
+      "nameZh": "G/40-K 热熔地雷",
+      "aliases": [
+        "热熔地雷",
+        "G/40-K",
+        "G40K",
+        "G/40-K 热熔地雷"
       ]
     }
   ],
