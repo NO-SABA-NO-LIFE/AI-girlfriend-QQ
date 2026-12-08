@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-08.2",
+  "version": "2026-12-08.3",
   "source": "Atri local curated Chinese community nicknames; official Simplified names cross-checked against helldivers.wiki.gg zh wiki (allpages, 3502 titles)",
   "entries": [
     {
@@ -2023,7 +2023,8 @@
       "aliases": [
         "M6C/特种作战",
         "M6C/特种作战 手枪"
-      ]
+      ],
+      "wikiTitle": "M6C/特种作战 手枪"
     },
     {
       "equipmentId": "p-11-stim-pistol",
