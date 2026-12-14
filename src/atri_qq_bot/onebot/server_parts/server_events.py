@@ -18,7 +18,11 @@ from ...group_reply_focus import (  # type: ignore[import-not-found]
     relative_time_label,
 )
 from ...insights import EvaluationSample, context_from_tool_context
-from ...llm_tools.hd2_intent import detect_hd2_command_hint, detect_hd2_entity_hint
+from ...llm_tools.hd2_intent import (
+    detect_hd2_command_hint,
+    detect_hd2_entity_hint,
+    hd2_prefetch_target,
+)
 from ...memory.image_history import build_image_refs
 from ...message_plan import OutgoingMessage, build_outgoing_messages
 from ...persona.reply_rules import _group_speaker_label
@@ -1081,15 +1085,21 @@ class OneBotEventMixin:
             # 命令，提高 NL 召回；只提示不强制，模型仍结合上下文判断是否调用。
             hinted_command = detect_hd2_command_hint(plain_text)
             hinted_entity = detect_hd2_entity_hint(plain_text)
+            # 命中具体条目、或命中无需参数的无参强命令时，先由程序查好：
+            # 卡片直接进待发队列，模型只负责配一句引导语。群聊里模型常常
+            # 嘴上说“已发”却根本没调用工具，这类无参命令尤其容易翻车，
+            # 交给程序比交给模型靠谱。
+            prefetch = hd2_prefetch_target(plain_text)
             verified_intel = ""
-            if hinted_entity and hinted_command != "wiki":
-                # 模型经常凭记忆答数值，甚至把俗称认成别的装备。命中具体条目时
-                # 先由程序查一遍：回执和情报图进待发队列，模型只负责组织语言。
+            prefetch_label = ""
+            if prefetch is not None:
+                prefetch_command, prefetch_argument = prefetch
+                prefetch_label = prefetch_argument or prefetch_command
                 try:
                     verified_intel = await self._hd2_nl_executor(
                         conversation_id,
-                        "hd2data",
-                        hinted_entity,
+                        prefetch_command,
+                        prefetch_argument,
                         internal=False,
                     )
                 except Exception as exc:  # noqa: BLE001
@@ -1100,15 +1110,16 @@ class OneBotEventMixin:
                 ):
                     verified_intel = ""
                 LOGGER.info(
-                    "[HD2] auto intel entity=%s ok=%s",
-                    hinted_entity,
+                    "[HD2] auto intel command=%s target=%s ok=%s",
+                    prefetch_command,
+                    prefetch_label,
                     bool(verified_intel),
                 )
             if verified_intel:
                 prefix = f"{extra_system}\n" if extra_system else ""
                 extra_system = (
                     prefix
-                    + f"已针对“{hinted_entity}”查好情报，会随本轮回复一起发出。"
+                    + f"已针对“{prefetch_label}”查好情报，会随本轮回复一起发出。"
                     "请严格依据下面这份回执用一句自然的话引导，不要再次调用查询工具，"
                     "也不要凭记忆改写装备名或数值：\n"
                     + verified_intel
