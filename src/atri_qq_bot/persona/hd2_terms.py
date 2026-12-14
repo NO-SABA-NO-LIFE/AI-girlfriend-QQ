@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import re
 from functools import lru_cache
 from importlib.resources import files
 from typing import Any
@@ -39,8 +40,12 @@ HD2_CONTEXT_KEYWORDS = (
 )
 
 _ALIAS_ASSET = "helldivers/assets/community_aliases_zh.json"
+_EXTRAS_ASSET = "helldivers/assets/chat_terms_extras.json"
 _MIN_ALIAS_LEN = 2
 _MAX_ALIAS_LEN = 24
+
+# 群里说难度只写「N4」「n10」，不加边界会把「N4」误吞进英文单词里。
+_DIFFICULTY_PATTERN = re.compile(r"(?<![a-z0-9])n(?:10|[1-9])(?![0-9])")
 
 
 @lru_cache(maxsize=1)
@@ -68,6 +73,28 @@ def _alias_tokens() -> frozenset[str]:
     return frozenset(tokens)
 
 
+@lru_cache(maxsize=1)
+def _extras_tokens() -> frozenset[str]:
+    """补充条目里声明的关键词（统称、新装备俗称）。"""
+
+    try:
+        text = files("atri_qq_bot").joinpath(_EXTRAS_ASSET).read_text(encoding="utf-8")
+        payload = json.loads(text)
+    except (OSError, ValueError):
+        return frozenset()
+    keywords = payload.get("keywords") if isinstance(payload, dict) else None
+    if not isinstance(keywords, list):
+        return frozenset()
+    tokens = set()
+    for item in keywords:
+        if not isinstance(item, str):
+            continue
+        normalized = normalize_query(item)
+        if _MIN_ALIAS_LEN <= len(normalized) <= _MAX_ALIAS_LEN:
+            tokens.add(normalized)
+    return frozenset(tokens)
+
+
 def mentions_hd2_context(text: str) -> bool:
     """判断文本是否需要带上 HD2 术语小抄。"""
 
@@ -77,9 +104,13 @@ def mentions_hd2_context(text: str) -> bool:
     folded = raw.casefold()
     if any(keyword in folded for keyword in HD2_CONTEXT_KEYWORDS):
         return True
+    if _DIFFICULTY_PATTERN.search(folded):
+        return True
     normalized = normalize_query(raw)
     if not normalized:
         return False
+    if any(token in normalized for token in _extras_tokens()):
+        return True
     return any(token in normalized for token in _alias_tokens())
 
 
@@ -93,5 +124,26 @@ def hd2_terms_prompt(config: Any | None = None) -> str:
     return HD2_TERMS_PROMPT
 
 
-def should_inject_hd2_terms(text: str, config: Any | None = None) -> bool:
-    return bool(hd2_terms_prompt(config)) and mentions_hd2_context(text)
+def _group_ids(config: Any | None) -> frozenset[str]:
+    """白名单群号，统一成 ``group:<id>`` 形式的字符串。"""
+
+    ids = getattr(config, "hd2_terms_group_ids", ()) or ()
+    return frozenset(f"group:{int(item)}" for item in ids if str(item).strip())
+
+
+def should_inject_hd2_terms(
+    text: str,
+    config: Any | None = None,
+    conversation_id: str | None = None,
+) -> bool:
+    """是否注入小抄。
+
+    白名单群直接常驻注入：真实群聊里聊 HD2 往往是「狗又把我夹住了」这种
+    一个字都不沾游戏名的句子，任何关键词门都会漏。其余会话仍走关键词门。
+    """
+
+    if not hd2_terms_prompt(config):
+        return False
+    if conversation_id and str(conversation_id).strip() in _group_ids(config):
+        return True
+    return mentions_hd2_context(text)

@@ -74,3 +74,39 @@ def test_switch_off_disables_injection():
     assert should_inject_hd2_terms("补包还有吗", on) is True
     # 没有配置对象时按默认开启处理，兼容测试替身。
     assert should_inject_hd2_terms("补包还有吗") is True
+
+def test_prompt_includes_chat_extras():
+    # 真实群聊里的统称、难度写法和新武器不在俗称表里，必须由补充段兜住。
+    assert "老资历｜" in HD2_TERMS_PROMPT
+    assert "N1–N10" in HD2_TERMS_PROMPT
+    assert "LAS-22 切变" in HD2_TERMS_PROMPT
+
+
+@pytest.mark.parametrize("text", ["老资历又来了", "四五个老资历堵门", "手里只有一把切变"])
+def test_injects_on_extra_slang(text):
+    assert mentions_hd2_context(text) is True
+
+
+@pytest.mark.parametrize("text", ["N4 又坐牢了", "n10 单通", "N1 也有人翻车"])
+def test_injects_on_difficulty_shorthand(text):
+    assert mentions_hd2_context(text) is True
+
+
+@pytest.mark.parametrize("text", ["版本 8.0.0 更新了", "这是我第 4 次", "not4u"])
+def test_skips_difficulty_lookalike(text):
+    # 普通数字和英文缩写不该被当难度；N+数字本身按难度理解，
+    # 代价是极少数「N4 号楼」式的地址会多注入一次（可接受的漏判）。
+    assert mentions_hd2_context(text) is False
+
+
+def test_group_whitelist_bypasses_keyword_gate():
+    config = SimpleNamespace(hd2_terms_prompt_enabled=True, hd2_terms_group_ids=(900001234,))
+    plain = "狗又把我夹住了，退都退不回去"
+    assert mentions_hd2_context(plain) is False
+    assert should_inject_hd2_terms(plain, config, "group:900001234") is True
+    # 不在白名单的群和私聊仍要过关键词门。
+    assert should_inject_hd2_terms(plain, config, "group:123456") is False
+    assert should_inject_hd2_terms(plain, config, "private:900001235") is False
+    # 白名单不越过总开关。
+    off = SimpleNamespace(hd2_terms_prompt_enabled=False, hd2_terms_group_ids=(900001234,))
+    assert should_inject_hd2_terms(plain, off, "group:900001234") is False

@@ -41,6 +41,15 @@ def _parse_fallback_models(*raw_values: str) -> tuple[str, ...]:
     return tuple(ordered)
 
 
+def _env_positive_ids(name: str) -> tuple[int, ...]:
+    """读一组正整数 ID；格式非法时当作空表，不让配置写错炸掉启动。"""
+
+    try:
+        return tuple(item for item in _env_int_tuple(name, ()) if item > 0)
+    except ValueError:
+        return ()
+
+
 def load_config(
     env_file: str | Path | None = None,
     *,
@@ -420,6 +429,8 @@ def _build_config(root: Path) -> BotConfig:
         # HD2 术语小抄：命中游戏语境时整篇注入提示词，默认开启；关掉只影响
         # 聊天认词，不影响任何 HD2 指令/工具链路。
         hd2_terms_prompt_enabled=_env_bool("HD2_TERMS_PROMPT_ENABLED", True),
+        # 白名单群不做关键词门控，直接常驻注入：群里聊 HD2 常常一句话不带游戏名。
+        hd2_terms_group_ids=_env_positive_ids("HD2_TERMS_GROUP_IDS"),
         hd2_merge_messages=_env_bool("HD2_MERGE_MESSAGES", False),
     )
 

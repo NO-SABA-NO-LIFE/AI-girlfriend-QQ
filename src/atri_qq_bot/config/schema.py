@@ -240,6 +240,8 @@ class BotConfig:
     hd2_text_fact_enabled: bool = False
     # HD2 术语小抄注入开关：只控制“聊天里认俗称”这一层，和 HD2 指令链路无关。
     hd2_terms_prompt_enabled: bool = True
+    # 常驻注入的群号白名单：命中这些群时忽略关键词门控，其余会话照旧。
+    hd2_terms_group_ids: tuple[int, ...] = ()
     hd2_merge_messages: bool = False
 
     @property
