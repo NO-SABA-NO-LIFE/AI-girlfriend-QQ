@@ -435,8 +435,8 @@ def detect_hd2_redisplay_hint(text: str) -> bool:
     return any(hint in normalized for hint in _HD2_REDISPLAY_HINTS)
 
 
-def detect_hd2_command_hint_match(text: str) -> tuple[str, str] | None:
-    """识别强命令词，返回 (命中的关键词, 规范命令)，无可靠命中返回 None。
+def detect_hd2_command_hint(text: str) -> str | None:
+    """从自然语句里识别强命令词，返回规范命令，无可靠命中返回 None。
 
     ASCII 词按词边界匹配（避免 dss 命中包含它的更长单词），中文按子串匹配；
     关键词表已按先长后短排列，命中第一个即返回。日常多义词还要再过一道
@@ -448,9 +448,9 @@ def detect_hd2_command_hint_match(text: str) -> tuple[str, str] | None:
     if _contains_hint_name(text) and any(
         hint in normalized for hint in _HD2_WIKI_HINTS
     ):
-        return ("wiki", "wiki")
+        return "wiki"
     if len(_wiki_lead_target(text)) >= 2:
-        return ("wiki", "wiki")
+        return "wiki"
     for keyword, command in _HD2_KEYWORD_HINTS:
         if _ASCII_TOKEN_RE.match(keyword):
             pattern = rf"(?<![a-z0-9]){re.escape(keyword)}(?![a-z0-9])"
@@ -462,54 +462,7 @@ def detect_hd2_command_hint_match(text: str) -> tuple[str, str] | None:
             compact = re.sub(r"\s+", "", normalized)
             if compact != keyword and not _has_hd2_context_anchor(normalized):
                 continue
-        return (keyword, command)
-    return None
-
-
-def detect_hd2_command_hint(text: str) -> str | None:
-    """从自然语句里识别强命令词，返回规范命令，无可靠命中返回 None。"""
-
-    matched = detect_hd2_command_hint_match(text)
-    return matched[1] if matched else None
-
-
-# 无参数命令：命中这些关键词就直接由程序查、直接发卡，不等模型自己决定
-# 要不要调用工具。群聊里模型容易嘴硬说“已发”而其实没查，这类命令补不了
-# 实体参数，确定性预取比提示词可靠。
-# 只收不会出现在日常闲聊里的写法：「总览」「order」「空间站」这类多义词
-# 故意不收，免得把普通对话换成一张情报卡。
-_HD2_ENTITYLESS_PREFETCH = frozenset({
-    "dss",
-    "民主空间站",
-    "dashboard",
-    "战况总览",
-    "最高命令",
-    "major_order",
-    "全球事件",
-    "hd2stats",
-    "hd2help",
-    "hd2帮助",
-    "命令帮助",
-    "指令帮助",
-})
-
-
-def hd2_prefetch_target(text: str) -> tuple[str, str] | None:
-    """预取目标：返回 (命令, 参数)，不需要程序先查时返回 None。
-
-    分两类：命中具体条目时先查该条目的数据文本（不画图）；命中的是无参
-    强命令时直接跑该命令，由程序把卡片放进待发队列。
-    """
-
-    matched = detect_hd2_command_hint_match(text)
-    if matched and matched[1] == "wiki":
-        # 维基条目要模型自己挑条目名，程序不替它猜。
-        return None
-    entity = detect_hd2_entity_hint(text)
-    if entity:
-        return ("hd2data", entity)
-    if matched and matched[0] in _HD2_ENTITYLESS_PREFETCH:
-        return (matched[1], "")
+        return command
     return None
 
 
