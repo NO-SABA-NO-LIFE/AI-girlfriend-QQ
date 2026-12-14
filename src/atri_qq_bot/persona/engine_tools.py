@@ -170,6 +170,17 @@ class EngineToolsMixin:
         tool_schemas = available_tool_schemas(
             self.config, hd2_nl_allowed=hd2_nl_allowed
         )
+        # 排障：确认 query_helldivers 这一轮到底有没有进工具列表。日志里
+        # 只有 allowed 没有 offered 时，仍然分不清"没给工具"和"给了没用"。
+        if hd2_nl_allowed:
+            logging.getLogger("atri.persona").info(
+                "[HD2] tool offered=%s total=%s",
+                any(
+                    (schema.get("function") or {}).get("name") == "query_helldivers"
+                    for schema in tool_schemas
+                ),
+                len(tool_schemas),
+            )
         voice_profile = (
             self.memory.profile(conversation_id)
             if conversation_id.startswith("group:")
@@ -728,6 +739,10 @@ class EngineToolsMixin:
             executor = self._hd2_tool_executor
             if executor is None:
                 return "Helldivers 情报当前未启用，请直接用文字自然回复。"
+            logging.getLogger("atri.persona").info(
+                "[HD2] tool attempt args=%s",
+                {key: arguments.get(key) for key in ("command", "argument", "freshness", "internal") if key in arguments},
+            )
             try:
                 command, argument = normalize_hd2_arguments(arguments)
                 freshness = normalize_hd2_freshness(arguments)
@@ -737,6 +752,9 @@ class EngineToolsMixin:
                     conversation_id, command, argument, freshness, explicit, internal
                 )
             except HD2IntentError as exc:
+                logging.getLogger("atri.persona").warning(
+                    "[HD2] tool args rejected: %s args=%s", exc, arguments
+                )
                 return f"Helldivers 工具参数无效：{exc}。请修正后重新调用，不要编造情报。"
             except Exception as exc:  # noqa: BLE001
                 return f"Helldivers 情报获取失败：{_shorten(str(exc), 160)}。请改用文字自然回复。"
