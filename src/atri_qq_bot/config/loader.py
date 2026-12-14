@@ -417,6 +417,9 @@ def _build_config(root: Path) -> BotConfig:
             root,
         ),
         hd2_text_fact_enabled=_env_bool("HD2_TEXT_FACT_ENABLED", False),
+        # HD2 术语小抄：命中游戏语境时整篇注入提示词，默认开启；关掉只影响
+        # 聊天认词，不影响任何 HD2 指令/工具链路。
+        hd2_terms_prompt_enabled=_env_bool("HD2_TERMS_PROMPT_ENABLED", True),
         hd2_merge_messages=_env_bool("HD2_MERGE_MESSAGES", False),
     )
 
