@@ -31,7 +31,6 @@ from atri_qq_bot.llm_tools.hd2_intent import (
     detect_hd2_redisplay_hint,
     detect_hd2_refresh_hint,
     has_explicit_hd2_freshness,
-    hd2_prefetch_target,
     has_hd2_capability_contradiction,
     normalize_hd2_arguments,
     hd2_entity_label,
@@ -133,22 +132,6 @@ def test_detect_hint_maps_weapon_stat_questions_to_hd2data() -> None:
     assert detect_hd2_command_hint("这枪射速和弹匣怎么样") == "hd2data"
     assert detect_hd2_command_hint("电弧发射器数据") == "hd2data"
     assert detect_hd2_command_hint("伤害多少") is None
-
-
-def test_prefetch_target_covers_entityless_commands() -> None:
-    # 群聊里模型会嘴硬「已发」却不调用工具，无参强命令改由程序先查好。
-    assert hd2_prefetch_target("看看dss") == ("dss", "")
-    assert hd2_prefetch_target("民主空间站什么情况") == ("dss", "")
-    # 多义词仍交给模型判断，不自动换卡。
-    assert hd2_prefetch_target("这个月总览给我") is None
-    assert hd2_prefetch_target("空间站好玩吗") is None
-    assert hd2_prefetch_target("order") is None
-
-
-def test_prefetch_target_prefers_entity_lookup() -> None:
-    assert hd2_prefetch_target("电狗怎么样") == ("hd2data", "电狗")
-    # 维基要模型自己挑条目名，程序不猜。
-    assert hd2_prefetch_target("百科，制导手枪") is None
 
 
 def test_detect_hint_requires_context_for_ambiguous_words() -> None:
