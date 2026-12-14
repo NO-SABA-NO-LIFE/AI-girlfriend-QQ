@@ -137,7 +137,9 @@ class EngineToolsMixin:
         # HD2 术语小抄只在消息像在聊这款游戏时整篇注入：模型靠语义把“补包”
         # 对到 B-1 补给包，而不是靠 A 线那套离线匹配命中才给一句提示。
         # 门控刻意收窄，宁可漏注入也不让无关闲聊被游戏资料稀释人设。
-        if should_inject_hd2_terms(user_text, getattr(self, "config", None)):
+        if should_inject_hd2_terms(
+            user_text, getattr(self, "config", None), conversation_id
+        ):
             messages.append({"role": "system", "content": HD2_TERMS_PROMPT})
         if conversation_id.startswith("group:"):
             messages.append({"role": "system", "content": GROUP_PROMPT})

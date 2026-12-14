@@ -25,6 +25,7 @@ ALIASES_PATH = ASSETS / "community_aliases_zh.json"
 NAMES_PATH = ASSETS / "display_names_zh.json"
 ENEMIES_PATH = ASSETS / "glossary" / "enemies.json"
 STRATAGEMS_PATH = ASSETS / "glossary" / "stratagems.json"
+EXTRAS_PATH = ASSETS / "chat_terms_extras.json"
 OUTPUT_PATH = ROOT / "docs" / "prompts" / "hd2_terms.md"
 
 # 分组顺序按玩家讨论频率排，支援武器和战备放最前面。
@@ -105,6 +106,30 @@ def _glossary_names(path: Path) -> dict[str, str]:
         for key, value in payload.items()
         if isinstance(value, str) and value.strip()
     }
+
+
+def _extras_sections(path: Path) -> list[tuple[str, list[str]]]:
+    """俗称表之外的聊天补充条目（统称、难度、新装备）。"""
+
+    if not path.exists():
+        return []
+    payload = _load_json(path)
+    sections = payload.get("sections") if isinstance(payload, dict) else None
+    if not isinstance(sections, list):
+        return []
+    rendered: list[tuple[str, list[str]]] = []
+    for section in sections:
+        if not isinstance(section, dict):
+            continue
+        title = str(section.get("title") or "").strip()
+        rows = [
+            str(row).strip()
+            for row in section.get("rows") or []
+            if isinstance(row, str) and str(row).strip()
+        ]
+        if title and rows:
+            rendered.append((title, rows))
+    return rendered
 
 
 def _display_names(path: Path) -> dict[str, str]:
@@ -225,6 +250,14 @@ def build(catalog_path: Path | None) -> tuple[str, dict[str, int]]:
         lines.append(f"- {name}｜{'、'.join(aliases)}")
         total += 1
     lines.append("")
+
+    # 俗称表之外的补充：统称、难度简称、还没进目录的新装备。
+    for title, rows in _extras_sections(EXTRAS_PATH):
+        lines.append(f"## {title}")
+        lines.append("")
+        for row in rows:
+            lines.append(f"- {row}")
+        lines.append("")
 
     counts = {kind: len(buckets[kind]) for kind in KIND_ORDER}
     counts["total"] = total
