@@ -1074,9 +1074,17 @@ class OneBotEventMixin:
 
         # 自然语言 HD2 触发门：私聊直接放行；群聊仅当本轮明确 @ 了机器人。
         # 斜杠命令在更前面的守卫已处理，这里只影响 query_helldivers 工具是否可用。
-        hd2_nl_allowed = event.get("message_type") == "private" or (
-            event.get("message_type") == "group"
-            and is_bot_mentioned(event, self.config.bot_qq, plain_text)
+        mentioned_in_group = event.get("message_type") == "group" and is_bot_mentioned(
+            event, self.config.bot_qq, plain_text
+        )
+        hd2_nl_allowed = event.get("message_type") == "private" or mentioned_in_group
+        # 这行是排障用的证据：allowed=False 说明工具压根没给模型，allowed=True
+        # 却看不到 nl tool 日志，才是模型自己没调用。没有它只能靠猜。
+        LOGGER.info(
+            "[HD2] nl gate scope=%s mentioned=%s allowed=%s",
+            event.get("message_type"),
+            mentioned_in_group,
+            hd2_nl_allowed,
         )
 
         extra_system = self._reply_strategy_system_prompt(strategy_limits)
