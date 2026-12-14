@@ -30,6 +30,7 @@ from ..llm_tools import (
 from ..lore import ATRI_LORE_PROMPT, has_lore_trigger
 from ..lore.triggers import _explicit_lore_context
 from ..prompting import load_prompt
+from .hd2_terms import HD2_TERMS_PROMPT, should_inject_hd2_terms
 from ..runtime.inference_lock import InferencePriority, inference_resource_lease
 from ..runtime.services import ensure_ollama_service, release_ollama_model
 from ..voice import (
@@ -133,6 +134,11 @@ class EngineToolsMixin:
         # 人格核心和按需检索即可，避免深海、夏生、型号等内容抢占当前话题。
         if has_lore_trigger(user_text) or _explicit_lore_context(user_text) or identity_context_needed:
             messages.append({"role": "system", "content": ATRI_LORE_PROMPT})
+        # HD2 术语小抄只在消息像在聊这款游戏时整篇注入：模型靠语义把“补包”
+        # 对到 B-1 补给包，而不是靠 A 线那套离线匹配命中才给一句提示。
+        # 门控刻意收窄，宁可漏注入也不让无关闲聊被游戏资料稀释人设。
+        if should_inject_hd2_terms(user_text, getattr(self, "config", None)):
+            messages.append({"role": "system", "content": HD2_TERMS_PROMPT})
         if conversation_id.startswith("group:"):
             messages.append({"role": "system", "content": GROUP_PROMPT})
         messages.append({"role": "system", "content": load_prompt("reply_contract")})
