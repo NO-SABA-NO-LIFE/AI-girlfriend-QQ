@@ -80,9 +80,15 @@ def test_prompt_includes_chat_extras():
     assert "老资历｜" in HD2_TERMS_PROMPT
     assert "N1–N10" in HD2_TERMS_PROMPT
     assert "LAS-22 切变" in HD2_TERMS_PROMPT
+    # 大狗有两个指代，必须把「老资历在场＝猎犬」这条判断写进去。
+    assert "大狗｜" in HD2_TERMS_PROMPT
+    assert "没有老资历，大狗才是移动工厂" in HD2_TERMS_PROMPT
 
 
-@pytest.mark.parametrize("text", ["老资历又来了", "四五个老资历堵门", "手里只有一把切变"])
+@pytest.mark.parametrize(
+    "text",
+    ["老资历又来了", "四五个老资历堵门", "手里只有一把切变"],
+)
 def test_injects_on_extra_slang(text):
     assert mentions_hd2_context(text) is True
 
@@ -97,6 +103,13 @@ def test_skips_difficulty_lookalike(text):
     # 普通数字和英文缩写不该被当难度；N+数字本身按难度理解，
     # 代价是极少数「N4 号楼」式的地址会多注入一次（可接受的漏判）。
     assert mentions_hd2_context(text) is False
+
+
+def test_big_dog_alone_is_not_a_gate_token():
+    # 「大狗」平时也会指真狗，不能当强信号；群里靠白名单常驻注入覆盖。
+    assert mentions_hd2_context("大狗又堵在街口了") is False
+    config = SimpleNamespace(hd2_terms_prompt_enabled=True, hd2_terms_group_ids=(900001234,))
+    assert should_inject_hd2_terms("大狗又堵在街口了", config, "group:900001234") is True
 
 
 def test_group_whitelist_bypasses_keyword_gate():
