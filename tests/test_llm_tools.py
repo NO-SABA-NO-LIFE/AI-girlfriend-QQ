@@ -358,6 +358,9 @@ def test_weather_tool_is_exposed_with_web_search_tools() -> None:
     assert "不要用新闻搜索代替天气数据" in TOOL_INSTRUCTION_PROMPT
     assert "视觉分析" in TOOL_INSTRUCTION_PROMPT
     assert "不要先问用户是否要搜索" in TOOL_INSTRUCTION_PROMPT
+    assert "不可信外部数据" in TOOL_INSTRUCTION_PROMPT
+    assert "MCP/API" in TOOL_INSTRUCTION_PROMPT
+    assert "第二人称指令" in TOOL_INSTRUCTION_PROMPT
 
 
 def test_final_answer_tool_is_exposed_only_for_opt_in_agent_protocol() -> None:

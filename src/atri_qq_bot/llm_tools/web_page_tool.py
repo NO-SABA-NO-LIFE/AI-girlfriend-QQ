@@ -9,6 +9,8 @@ from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
+from .web_safety import sanitize_untrusted_text, wrap_untrusted_web_content
+
 
 DEFAULT_WEB_PAGE_MAX_BYTES = 1_500_000
 DEFAULT_WEB_PAGE_MAX_CHARS = 8_000
@@ -72,10 +74,11 @@ async def open_web_page(
                 if not is_readable_page_text(extracted):
                     fallback = await _jina_reader_fallback(current_url, max_chars, timeout)
                     return fallback or "网页读取失败：没有提取到可读正文（空页面、动态加载或无效编码）。"
+                safe_extracted = sanitize_untrusted_text(extracted)
                 return (
                     f"已读取网页：{current_url}\n"
                     "以下是网页中实际提取到的正文，只能依据这些内容回答；缺失的信息不要补造：\n"
-                    f"{_shorten(extracted, max_chars)}"
+                    f"{wrap_untrusted_web_content(_shorten(safe_extracted, max_chars))}"
                 )
             return "网页读取失败：页面跳转次数过多。"
     except Exception as exc:
@@ -245,8 +248,9 @@ async def _jina_reader_fallback(url: str, max_chars: int, timeout: float) -> str
     body = text.partition('Markdown Content:')[2].strip() if 'Markdown Content:' in text else text
     if not is_readable_page_text(body) or not is_readable_page_text(text):
         return ""
+    safe_text = sanitize_untrusted_text(text)
     return (
         f"已通过阅读代理读取网页：{url}\n"
         "以下是提取到的正文，只能依据这些内容回答；缺失的信息不要补造：\n"
-        f"{_shorten(text, max_chars)}"
+        f"{wrap_untrusted_web_content(_shorten(safe_text, max_chars))}"
     )
