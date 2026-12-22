@@ -168,7 +168,7 @@ class ToolboxVideoMixin:
         )
 
     async def _fetch_url(self, url: str, filename_hint: str = "") -> tuple[bytes, str, str]:
-        import httpx
+        from ..net_guard import open_public_stream, read_response_limited
 
         headers = {
             "User-Agent": (
@@ -178,18 +178,16 @@ class ToolboxVideoMixin:
         }
         if _is_bilibili_url(url):
             headers["Referer"] = "https://www.bilibili.com/"
-        async with httpx.AsyncClient(follow_redirects=True, timeout=self.timeout, headers=headers) as client:
-            response = await client.get(url)
+        async with open_public_stream(url, timeout=self.timeout, headers=headers) as (
+            response,
+            final_url,
+        ):
             response.raise_for_status()
             content_type = response.headers.get("content-type", "").split(";")[0].lower()
-            ext = _extension_for_material(str(response.url), content_type) or _extension_for_material(
+            ext = _extension_for_material(final_url, content_type) or _extension_for_material(
                 filename_hint, content_type
             )
             limit = self._byte_limit_for_ext(ext)
-            data = response.content
-            if len(data) > limit:
-                if content_type.startswith(("text/", "application/json")) and ext not in TEXT_EXTENSIONS:
-                    data = data[:limit]
-                else:
-                    raise ValueError(f"文件超过读取上限 {limit} 字节")
-            return data, str(response.url), content_type
+            truncate = content_type.startswith(("text/", "application/json")) and ext not in TEXT_EXTENSIONS
+            data = await read_response_limited(response, limit, truncate=truncate)
+        return data, final_url, content_type

@@ -7,6 +7,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+import pytest
+
 from atri_qq_bot.config import BotConfig
 from atri_qq_bot.message_plan import (
     OutgoingMessage,
@@ -19,6 +21,11 @@ from atri_qq_bot.persona import AtriReplyEngine
 from atri_qq_bot.proactive import morning_greeting_text, parse_hhmm
 from atri_qq_bot.stickers import StickerManager
 from atri_webui.memory_admin import MemoryAdmin
+
+
+@pytest.fixture(autouse=True)
+def _allow_local_sticker_fixture_servers(monkeypatch):
+    monkeypatch.setenv("ATRI_NET_GUARD_ALLOW_PRIVATE", "1")
 
 
 def test_split_reply_text_creates_short_parts() -> None:

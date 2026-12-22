@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 
 from .schema import SynthesisResult, TranscriptionResult, VoiceRequest
+from atri_shared.voice_endpoint import voice_service_token
 
 
 class SpeechServiceError(RuntimeError):
@@ -29,9 +30,24 @@ class SpeechServiceError(RuntimeError):
 
 
 class SpeechServiceClient:
-    def __init__(self, base_url: str, timeout_seconds: float = 180.0) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        timeout_seconds: float = 180.0,
+        access_token: str | None = None,
+    ) -> None:
         self.base_url = str(base_url or "http://127.0.0.1:8790").rstrip("/")
         self.timeout_seconds = max(2.0, float(timeout_seconds))
+        self.access_token = (
+            voice_service_token() if access_token is None else str(access_token or "")
+        )
+
+    def _headers(self) -> dict[str, str]:
+        return (
+            {"Authorization": f"Bearer {self.access_token}"}
+            if self.access_token
+            else {}
+        )
 
     def _timeout(self) -> httpx.Timeout:
         return httpx.Timeout(self.timeout_seconds, connect=min(5.0, self.timeout_seconds))
@@ -116,7 +132,9 @@ class SpeechServiceClient:
     async def _get_json(self, path: str) -> dict[str, Any]:
         try:
             async with httpx.AsyncClient(timeout=self._timeout()) as client:
-                response = await client.get(f"{self.base_url}{path}")
+                response = await client.get(
+                    f"{self.base_url}{path}", headers=self._headers()
+                )
                 response.raise_for_status()
                 payload = response.json()
         except httpx.HTTPStatusError as exc:
@@ -134,7 +152,11 @@ class SpeechServiceClient:
         for attempt in range(len(delays) + 1):
             try:
                 async with httpx.AsyncClient(timeout=self._timeout()) as client:
-                    response = await client.post(f"{self.base_url}{path}", json=payload)
+                    response = await client.post(
+                        f"{self.base_url}{path}",
+                        json=payload,
+                        headers=self._headers(),
+                    )
                     response.raise_for_status()
                     result = response.json()
             except httpx.HTTPStatusError as exc:

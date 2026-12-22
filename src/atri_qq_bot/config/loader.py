@@ -417,6 +417,14 @@ def _build_config(root: Path) -> BotConfig:
         webui_enabled=_env_bool("WEBUI_ENABLED", True),
         webui_host=_env("WEBUI_HOST", "127.0.0.1"),
         webui_port=_env_int("WEBUI_PORT", 8787),
+        webui_token=_env("WEBUI_TOKEN", ""),
+        onebot_access_token=_env("ONEBOT_ACCESS_TOKEN", ""),
+        toolbox_local_file_access=_env_bool("TOOLBOX_LOCAL_FILE_ACCESS", False),
+        toolbox_local_file_roots=tuple(
+            item.strip()
+            for item in _env("TOOLBOX_LOCAL_FILE_ROOTS", "").split(os.pathsep)
+            if item.strip()
+        ),
         # 账号管理系统默认关闭：关闭时行为与账号化之前逐条一致。
         account_system_enabled=_env_bool("ACCOUNT_SYSTEM_ENABLED", False),
         account_follow_napcat=_env_bool("ACCOUNT_FOLLOW_NAPCAT", False),

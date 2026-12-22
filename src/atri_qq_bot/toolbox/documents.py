@@ -28,6 +28,8 @@ from ..toolbox_parts.office_docs import (
     _read_xlsx_shared_strings,
     _read_xlsx_sheet_refs,
     _read_xlsx_sheet_rows,
+    read_office_part,
+    validate_office_archive,
 )
 from ..toolbox_parts.request_collection import (
     _basename_from_ref,
@@ -325,14 +327,18 @@ class ToolboxDocumentsMixin:
         )
 
     async def _analyze_path(self, path: Path) -> ToolAnalysisResult:
-        if not path.exists():
+        from ..toolbox_parts.local_files import allowed_local_file
+
+        safe_path = allowed_local_file(path, config=getattr(self, "config", None))
+        if safe_path is None:
             return ToolAnalysisResult(
                 category="生活学术研究",
                 style="准确严谨",
                 sources=[str(path)],
-                limitations=["本地文件路径不存在，无法读取。"],
+                limitations=["该本地文件不在允许读取的媒体目录中，已拒绝读取。"],
                 read_level="metadata_only",
             )
+        path = safe_path
         ext = path.suffix.lower()
         limit = self._byte_limit_for_ext(ext)
         if path.stat().st_size > limit:
@@ -456,10 +462,11 @@ class ToolboxDocumentsMixin:
     def _analyze_docx_bytes(self, data: bytes, source: str) -> ToolAnalysisResult:
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                validate_office_archive(archive)
                 parts: list[tuple[str, str]] = []
                 for name in _docx_text_part_names(archive):
                     try:
-                        text = _docx_xml_to_text(archive.read(name))
+                        text = _docx_xml_to_text(read_office_part(archive, name))
                     except Exception:
                         continue
                     if text:
@@ -537,6 +544,7 @@ class ToolboxDocumentsMixin:
     def _analyze_xlsx_bytes(self, data: bytes, source: str) -> ToolAnalysisResult:
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                validate_office_archive(archive)
                 shared = _read_xlsx_shared_strings(archive)
                 sheets = _read_xlsx_sheet_refs(archive)
                 sheet_rows = [

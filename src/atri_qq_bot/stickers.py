@@ -761,29 +761,29 @@ class StickerManager:
         max_bytes: int,
     ) -> tuple[bytes, str, str] | None:
         """Download and validate a sticker, returning bytes and mime info."""
-        import httpx
+        from .net_guard import open_public_stream, read_response_limited
 
         parsed = urlparse(url)
         if parsed.scheme not in {"http", "https"}:
             return None
 
         try:
-            async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
-                response = await client.get(url)
+            async with open_public_stream(url, timeout=20.0) as (response, final_url):
                 response.raise_for_status()
+                content_type = (
+                    response.headers.get("content-type", "").split(";")[0].lower()
+                )
+                suffix = CONTENT_TYPE_EXTENSIONS.get(content_type)
+                if not suffix:
+                    suffix = _suffix_from_url(final_url) or _suffix_from_url(url)
+                if suffix not in IMAGE_EXTENSIONS:
+                    return None
+                content = await read_response_limited(response, max_bytes)
         except Exception as exc:
             print(f"[stickers] capture download failed: {exc}")
             return None
 
-        content = response.content
-        if not content or len(content) > max_bytes:
-            return None
-
-        content_type = response.headers.get("content-type", "").split(";")[0].lower()
-        suffix = CONTENT_TYPE_EXTENSIONS.get(content_type)
-        if not suffix:
-            suffix = _suffix_from_url(url)
-        if suffix not in IMAGE_EXTENSIONS:
+        if not content:
             return None
         return content, content_type, suffix
 

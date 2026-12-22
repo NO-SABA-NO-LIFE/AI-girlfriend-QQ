@@ -28,10 +28,12 @@ class QZoneBridgeSettings:
 
     @classmethod
     def from_env(cls) -> "QZoneBridgeSettings":
+        from .qzone_bridge_control import bridge_token
+
         return cls(
             enabled=_env_bool("QZONE_BRIDGE_ENABLED", False),
             base_url=str(os.getenv("QZONE_BRIDGE_URL", "http://127.0.0.1:5700") or "").rstrip("/"),
-            access_token=str(os.getenv("QZONE_BRIDGE_TOKEN", "") or "").strip(),
+            access_token=bridge_token(),
             timeout_seconds=max(
                 2.0,
                 min(30.0, float(os.getenv("QZONE_BRIDGE_TIMEOUT_SECONDS", "8") or 8)),

@@ -202,8 +202,10 @@ class ToolboxVisionMixin:
                 except Exception as exc:
                     failures.append(f"direct_url:{type(exc).__name__}")
                     continue
-            path = Path(candidate)
-            if path.exists() and path.is_file():
+            from ..toolbox_parts.local_files import allowed_local_file
+
+            path = allowed_local_file(candidate, config=getattr(self, "config", None))
+            if path is not None:
                 return path.read_bytes(), str(path), ""
 
         if action_caller is None:
@@ -226,10 +228,12 @@ class ToolboxVisionMixin:
                 except Exception as exc:
                     failures.append(f"{action}_url:{type(exc).__name__}")
             if path:
-                file_path = Path(path)
-                if file_path.exists() and file_path.is_file():
+                from ..toolbox_parts.local_files import allowed_local_file
+
+                file_path = allowed_local_file(path, config=getattr(self, "config", None))
+                if file_path is not None:
                     return file_path.read_bytes(), str(file_path), ""
-                failures.append(f"{action}_path:not_found")
+                failures.append(f"{action}_path:blocked_or_missing")
         if failures:
             print(
                 f"[toolbox] material read failed kind={ref.kind} "

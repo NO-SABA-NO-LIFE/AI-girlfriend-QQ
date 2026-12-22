@@ -35,10 +35,20 @@ class HandlerResponseMixin:
         return {"ok": True, "level": level, "lines": read_project_logs(level, limit)}
 
     def _read_json(self) -> Any:
-        length = int(self.headers.get("Content-Length") or 0)
+        content_type = str(self.headers.get("Content-Type", "") or "").split(";", 1)[0].strip().lower()
+        if content_type != "application/json":
+            raise ValueError("请求必须使用 application/json")
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Content-Length 无效") from exc
         if length <= 0:
             return {}
-        raw = self.rfile.read(min(length, 1024 * 1024))
+        if length > 1024 * 1024:
+            raise ValueError("请求体超过 1MB 上限")
+        raw = self.rfile.read(length)
+        if len(raw) != length:
+            raise ValueError("请求体不完整")
         return json.loads(raw.decode("utf-8"))
 
     def _send_sticker_file(self, query: str) -> None:
@@ -98,6 +108,14 @@ class HandlerResponseMixin:
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        if getattr(self, "_pending_webui_cookie", False):
+            token = self._webui_token()
+            if token:
+                self.send_header(
+                    "Set-Cookie",
+                    f"atri_webui_token={token}; HttpOnly; SameSite=Strict; Path=/",
+                )
+            self._pending_webui_cookie = False
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

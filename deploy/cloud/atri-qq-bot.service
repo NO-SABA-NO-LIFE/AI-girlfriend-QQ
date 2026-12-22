@@ -5,12 +5,31 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+User=atri
+Group=atri
 WorkingDirectory=/opt/atri-qq-bot
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONUTF8=1
+Environment=HOME=/opt/atri-qq-bot
+Environment=XDG_CACHE_HOME=/opt/atri-qq-bot/data/cache
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/atri-qq-bot/data/ms-playwright
 ExecStart=/opt/atri-qq-bot/.venv/bin/python -m atri_qq_bot
 Restart=always
 RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=/opt/atri-qq-bot/data /opt/atri-qq-bot/logs
+MemoryHigh=2400M
+MemoryMax=2900M
+TasksMax=512
+LimitNOFILE=65536
 
 [Install]
 WantedBy=multi-user.target

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from atri_qq_bot.runtime.paths import PROJECT_ROOT
-from atri_shared.voice_endpoint import local_voice_port
+from atri_shared.voice_endpoint import local_voice_port, voice_service_token
 from atri_runtime import user_root
 
 
@@ -99,6 +99,7 @@ class VoiceServiceConfig:
         / "singing-pipeline.json"
     )
     singing_maximum_jobs: int = 50
+    service_token: str = field(default_factory=voice_service_token)
 
     @classmethod
     def from_env(cls) -> "VoiceServiceConfig":
@@ -186,6 +187,7 @@ class VoiceServiceConfig:
                 0, min(1_800, _env_int("ATRI_TTS_IDLE_SHUTDOWN_SECONDS", 300))
             ),
             singing_enabled=_env_bool("ATRI_SINGING_ENABLED", True),
+            service_token=voice_service_token(),
             singing_pipeline_manifest=_env_path(
                 "ATRI_SINGING_PIPELINE_MANIFEST",
                 PROJECT_ROOT / "data" / "voice" / "singing-pipeline.json",

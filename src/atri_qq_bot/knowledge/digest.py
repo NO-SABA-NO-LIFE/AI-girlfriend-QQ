@@ -103,13 +103,17 @@ def validate_result(value, text: str) -> list[dict]:
 def extract(config, source: dict, text: str) -> list[dict]:
     if not all(getattr(config, name, "") for name in ("openai_base_url", "openai_api_key", "openai_model")):
         raise ValueError("请先在模型与接口配置聊天模型，才能自动整理")
+    from ..llm_tools.web_safety import sanitize_untrusted_text
+
+    safe_text = sanitize_untrusted_text(text)
+    safe_title = sanitize_untrusted_text(source.get("title", ""))
     with httpx.Client(timeout=60) as client:
         response = client.post(str(config.openai_base_url).rstrip("/") + "/chat/completions",
             headers={"Authorization": f"Bearer {config.openai_api_key}"},
             json={"model": config.openai_model, "temperature": 0.1, "max_tokens": 6000,
                   "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": json.dumps({
-                      "role": source["kind"], "coverage": source["coverage"], "title": source["title"],
-                      "text": text}, ensure_ascii=False)}]})
+                      "role": source["kind"], "coverage": source["coverage"], "title": safe_title,
+                      "text": safe_text}, ensure_ascii=False)}]})
         response.raise_for_status()
         content = response.json()["choices"][0]["message"]["content"]
     if not isinstance(content, str) or not content.strip():
@@ -127,7 +131,7 @@ def extract(config, source: dict, text: str) -> list[dict]:
             value = None
         if value is None:
             raise ValueError("整理模型返回格式不正确，请重试或切换支持 JSON 的模型") from None
-    return validate_result(value, text)
+    return validate_result(value, safe_text)
 
 
 class KnowledgeDigest:

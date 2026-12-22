@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hmac
 from http import HTTPStatus
+from http.cookies import SimpleCookie
+from urllib.parse import urlsplit
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -17,12 +20,108 @@ class HandlerCoreMixin:
     def log_message(self, format: str, *args: Any) -> None:
         return
 
+    # 本机运维接口：Host 必须指向回环地址；浏览器跨源请求必须与 Host 同源。
+    # WebUIState 带有进程内随机令牌时，除通话邀请链路外都要求携带令牌。
+    def _webui_header(self, name: str) -> str:
+        headers = getattr(self, "headers", None)
+        if headers is None:
+            return ""
+        try:
+            return str(headers.get(name, "") or "")
+        except Exception:
+            return ""
+
+    def _webui_host_ok(self) -> bool:
+        host = self._webui_header("Host").strip()
+        if not host:
+            return False
+        try:
+            parsed = urlsplit(f"//{host}")
+            hostname = (parsed.hostname or "").casefold()
+            port = parsed.port
+        except ValueError:
+            return False
+        if hostname not in {"127.0.0.1", "localhost", "::1"}:
+            return False
+        if port is not None and not 1 <= port <= 65535:
+            return False
+        return True
+
+    def _webui_origin_ok(self) -> bool:
+        origin = self._webui_header("Origin").strip()
+        if not origin:
+            return True
+        try:
+            parsed = urlsplit(origin)
+        except ValueError:
+            return False
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            return False
+        host = self._webui_header("Host").strip().casefold()
+        return parsed.netloc.casefold() == host.casefold()
+
+    def _webui_token(self) -> str:
+        state = getattr(self, "webui_state", None)
+        return str(getattr(state, "webui_token", "") or "")
+
+    def _webui_supplied_token(self, parsed: Any, *, allow_query: bool = False) -> str:
+        auth = self._webui_header("Authorization")
+        if auth.startswith("Bearer "):
+            return auth[len("Bearer "):].strip()
+        header_token = self._webui_header("X-Atri-Token").strip()
+        if header_token:
+            return header_token
+        cookie_header = self._webui_header("Cookie")
+        if cookie_header:
+            try:
+                jar = SimpleCookie()
+                jar.load(cookie_header)
+                morsel = jar.get("atri_webui_token")
+                if morsel is not None:
+                    return str(morsel.value or "")
+            except Exception:
+                pass
+        if allow_query:
+            return str(parse_qs(parsed.query).get("token", [""])[0] or "")
+        return ""
+
+    def _authorize_webui_request(self, parsed: Any) -> bool:
+        if not self._webui_host_ok():
+            self._send_error(HTTPStatus.FORBIDDEN, "Host 不被允许")
+            return False
+        if not self._webui_origin_ok():
+            self._send_error(HTTPStatus.FORBIDDEN, "请求来源不匹配")
+            return False
+        # 语音通话邀请由独立 session token 校验，不能要求管理面板令牌。
+        if parsed.path == "/voice-call" or parsed.path in {
+            "/api/voice-call/turn",
+            "/api/voice-call/close",
+        }:
+            return True
+        expected = self._webui_token()
+        if not expected:
+            return True
+        supplied = self._webui_supplied_token(
+            parsed, allow_query=(parsed.path == "/")
+        )
+        if supplied and hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8")):
+            if parsed.path == "/" and parse_qs(parsed.query).get("token"):
+                self._pending_webui_cookie = True
+            return True
+        self._send_error(
+            HTTPStatus.UNAUTHORIZED,
+            "需要 WebUI 访问令牌，请使用启动日志中的带 token 链接打开面板",
+        )
+        return False
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
+        if not self._authorize_webui_request(parsed):
+            return
+        if parsed.path == "/":
+            return self._handle_index(parsed)
         if parsed.path == "/knowledge" or parsed.path.startswith("/api/knowledge/"):
             return self._handle_knowledge_get(parsed.path, parsed.query)
-        if parsed.path == "/":
-            return self._send_html(_server._render_index_dynamic())
         if parsed.path == "/voice-call":
             token = parse_qs(parsed.query).get("token", [""])[0]
             session = self.webui_state.server.voice_calls.get(token)
@@ -139,8 +238,23 @@ class HandlerCoreMixin:
             return self._send_json({"ok": True, "logs": self.webui_state.qzone_automation.store.logs(int(params.get("limit", [100])[0] or 100), str(params.get("action", [""])[0]))})
         self._send_error(HTTPStatus.NOT_FOUND, "not found")
 
+    def _handle_index(self, parsed: Any) -> None:
+        token = str(parse_qs(parsed.query).get("token", [""])[0] or "")
+        expected = self._webui_token()
+        if token and expected:
+            self._pending_webui_cookie = True
+        return self._send_html(_server._render_index_dynamic())
+
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
+        if not self._authorize_webui_request(parsed):
+            return
+        try:
+            return self._dispatch_post(parsed)
+        except ValueError as exc:
+            return self._send_error(HTTPStatus.BAD_REQUEST, str(exc))
+
+    def _dispatch_post(self, parsed: Any) -> None:
         if parsed.path.startswith("/api/knowledge/"):
             return self._handle_knowledge_post(parsed.path)
         if parsed.path == "/api/account/view":

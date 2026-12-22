@@ -9,6 +9,8 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 import atri_qq_bot.toolbox as toolbox_module
 from atri_qq_bot.config import BotConfig
 from atri_qq_bot.persona import AtriReplyEngine
@@ -28,6 +30,13 @@ from atri_qq_bot.toolbox import (
 from atri_qq_bot.toolbox_parts import ocr as ocr_module
 
 
+@pytest.fixture(autouse=True)
+def _allow_local_fixture_servers(monkeypatch):
+    # Toolbox tests exercise URL fetching against local 127.0.0.1 fixture
+    # servers; production URL validation remains strictly public-only.
+    monkeypatch.setenv("ATRI_NET_GUARD_ALLOW_PRIVATE", "1")
+
+
 def _config(tmp_path: Path) -> BotConfig:
     return BotConfig(
         bot_qq=100000001,
@@ -40,6 +49,8 @@ def _config(tmp_path: Path) -> BotConfig:
         temperature=0.8,
         max_tokens=350,
         memory_path=tmp_path / "memory.json",
+        toolbox_local_file_access=True,
+        toolbox_local_file_roots=(str(tmp_path),),
     )
 
 

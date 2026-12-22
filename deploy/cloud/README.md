@@ -56,6 +56,26 @@ sudo systemctl status atri-qq-bot
 sudo journalctl -u atri-qq-bot -f
 ```
 
+## 安全加固与首次访问 WebUI
+
+安装器会创建低权限系统用户 `atri`，将 `/opt/atri-qq-bot` 的 `.env`、`data/`、`logs/` 交给它，并把旧 `/root/.cache/ms-playwright` 里的 Chromium 迁到 `/opt/atri-qq-bot/data/ms-playwright`。两个 systemd 单元都以 `atri` 运行，启用 `ProtectSystem=strict`、`NoNewPrivileges=yes`、独立临时目录和内存上限。不要在 `/opt/atri-qq-bot` 里手动 `chown root` 或改回 `User=root`，否则服务会因无写权限或沙箱拒绝启动。
+
+WebUI 8787 默认只接受 `Host: 127.0.0.1/localhost/[::1]` 并校验同源 `Origin`。启动日志会打印一次性带令牌入口：
+
+```bash
+sudo journalctl -u atri-qq-bot -n 80 --no-pager | grep 'Open http'
+```
+
+在服务器上用带 `?token=...` 的链接打开后，浏览器会收到 HttpOnly/SameSite=Strict 的 `atri_webui_token` Cookie。若希望重启后旧链接/Cookie 仍有效，在 `.env` 写入固定的长随机 `WEBUI_TOKEN`（例如 `openssl rand -hex 32`），不要发到聊天或日志里。不要再通过公网直接映射 8787。
+
+OneBot 反向 WebSocket 仍需 NapCat 连接 `ws://127.0.0.1:8765/onebot`，必须保持精确路径且不能带浏览器 `Origin` 头。建议在 `.env` 设置随机 `ONEBOT_ACCESS_TOKEN`，并把 NapCat 的地址改为 `ws://127.0.0.1:8765/onebot?access_token=同一令牌`；只允许本机 NapCat 连接，不要把 8765 暴露到公网。
+
+`TOOLBOX_LOCAL_FILE_ACCESS` 默认关闭，聊天里发来的本地路径会被拒绝。确需让机器人读取本机文档时，在 `.env` 设为 `true`，并用 `TOOLBOX_LOCAL_FILE_ROOTS=/绝对路径A:/绝对路径B`（Linux 用冒号分隔）只放开必要目录；切勿把 `/`、`/opt/atri-qq-bot` 或家目录加入白名单。聊天中仍然只应让用户发送文件附件，不要开放 `.env`、记忆库等敏感文件。
+
+语音服务会自动在 `data/voice/service.token` 生成 0600 令牌，机器人客户端也会自动携带；不要删除该文件或手动改权限导致服务 401。QZone Bridge 的共享令牌在 `data/runtime/qzone-bridge-token`，启动脚本通过 `QZONE_BRIDGE_TOKEN` 传给 Bridge；如果外部 `tools/onebot-qzone` 是自行改过的版本，请确认它读取该环境变量并校验 `Authorization: Bearer`。可用 `QZONE_BRIDGE_TOKEN` 固定令牌。
+
+图库 8788 的生产单元仍监听 `0.0.0.0`，所以必须配置 `STICKER_GALLERY_PASSWORD`（或 `STICKER_HYDRATION_TOKEN`），并尽量只在内网/TLS 入口暴露；默认直接运行 `deploy/sticker_gallery.py` 时只监听 `127.0.0.1`。
+
 ## NapCat 配置
 
 NapCat 的 OneBot v11 反向 WebSocket 地址保持：

@@ -155,7 +155,10 @@ def test_http_model_control_and_health_use_same_worker(worker, monkeypatch):
     url = f"http://127.0.0.1:{server.server_port}"
     def post(action):
         request = Request(url + "/v1/asr/model", data=json.dumps({"action": action}).encode(),
-                          headers={"Content-Type": "application/json"})
+                          headers={
+                              "Content-Type": "application/json",
+                              "Authorization": f"Bearer {server.service_token}",
+                          })
         with urlopen(request, timeout=5) as response:
             return json.load(response)
     try:

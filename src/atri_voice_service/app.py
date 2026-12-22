@@ -160,6 +160,16 @@ class SpeechApplication:
         audio_path = Path(str(payload.get("audio_path") or "")).expanduser().resolve()
         if not audio_path.is_file():
             raise ProviderError("待识别语音文件不存在")
+        allowed_suffixes = {
+            ".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".amr", ".silk",
+        }
+        if audio_path.suffix.lower() not in allowed_suffixes:
+            raise ProviderError("只允许识别音频文件")
+        try:
+            if audio_path.stat().st_size > 50_000_000:
+                raise ProviderError("待识别语音文件超过 50MB 上限")
+        except OSError as exc:
+            raise ProviderError("待识别语音文件无法读取") from exc
         try:
             async with self.resources.lease("asr"):
                 acquired = time.perf_counter()

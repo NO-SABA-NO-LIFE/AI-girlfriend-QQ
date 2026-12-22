@@ -16,6 +16,9 @@ apt-get install -y python3 python3-venv python3-pip rsync
 
 mkdir -p "${APP_DIR}"
 APP_DIR="$(cd "${APP_DIR}" && pwd -P)"
+if ! id -u atri >/dev/null 2>&1; then
+  useradd --system --home-dir "${APP_DIR}" --shell /usr/sbin/nologin atri
+fi
 if [[ "${PROJECT_DIR}" != "${APP_DIR}" ]]; then
   # 部署目录也可能是当前数据根目录，更新发行文件时保留本机配置和历史。
   rsync -a --checksum \
@@ -38,9 +41,25 @@ if [[ ! -f ".env" ]]; then
   echo "[atri] Created ${APP_DIR}/.env. Edit OWNER_QQ and model settings before first use."
 fi
 
-cp deploy/cloud/atri-qq-bot.service /etc/systemd/system/atri-qq-bot.service
+mkdir -p "${APP_DIR}/data/cache" "${APP_DIR}/data/runtime" "${APP_DIR}/data/voice" \
+  "${APP_DIR}/data/stickers" "${APP_DIR}/logs"
+if [[ -d /root/.cache/ms-playwright && ! -e "${APP_DIR}/data/ms-playwright" ]]; then
+  mv /root/.cache/ms-playwright "${APP_DIR}/data/ms-playwright"
+  echo "[atri] Moved Playwright browsers to ${APP_DIR}/data/ms-playwright."
+fi
+mkdir -p "${APP_DIR}/data/ms-playwright"
+chown -R atri:atri "${APP_DIR}"
+chmod 600 "${APP_DIR}/.env"
+
+install -m 644 deploy/cloud/atri-qq-bot.service /etc/systemd/system/atri-qq-bot.service
+install -m 644 deploy/cloud/sticker-gallery.service /etc/systemd/system/sticker-gallery.service
 systemctl daemon-reload
-systemctl enable atri-qq-bot
+systemctl enable atri-qq-bot.service
+if grep -Eq '^(STICKER_GALLERY_PASSWORD|STICKER_HYDRATION_TOKEN)=.+' "${APP_DIR}/.env"; then
+  systemctl enable sticker-gallery.service
+else
+  echo "[atri] sticker-gallery.service not enabled: set STICKER_GALLERY_PASSWORD first."
+fi
 
 echo "[atri] Installed. Useful commands:"
 echo "  sudo systemctl start atri-qq-bot"

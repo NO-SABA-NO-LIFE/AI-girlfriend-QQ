@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hmac
 import json
 import logging
 import time
@@ -9,6 +10,7 @@ from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 from weakref import WeakValueDictionary
 
 from ...accounts import (  # type: ignore[import-not-found]
@@ -68,6 +70,54 @@ from .helpers import (
 from .server_glossary import reset_glossary_topics
 
 LOGGER = logging.getLogger("atri.onebot")
+
+
+def _onebot_connection_authorized(
+    websocket: Any,
+    path: str | None,
+    config: Any,
+) -> tuple[bool, str]:
+    """Validate OneBot WS endpoint path, browser Origin, and optional token."""
+    request = getattr(websocket, "request", None)
+    raw_path = str(getattr(request, "path", "") or path or "")
+    if not raw_path and request is None:
+        # Direct unit-test calls predating the ASGI request object do not
+        # provide path metadata; real websocket connections always do.
+        raw_path = "/onebot"
+    try:
+        parsed = urlsplit(raw_path)
+    except ValueError:
+        return False, "invalid path"
+    if parsed.path != "/onebot":
+        return False, "unexpected websocket path"
+    headers = getattr(request, "headers", None)
+    if headers is None:
+        headers = {}
+    origin = ""
+    try:
+        origin = str(headers.get("Origin", "") or "").strip()
+    except Exception:
+        origin = ""
+    if origin:
+        # Native NapCat/OneBot clients do not send Origin; any browser page is
+        # untrusted and must not be able to forge OneBot events.
+        return False, "browser origin not allowed"
+    expected = str(getattr(config, "onebot_access_token", "") or "").strip()
+    if expected:
+        supplied = ""
+        try:
+            auth = str(headers.get("Authorization", "") or "").strip()
+        except Exception:
+            auth = ""
+        if auth.startswith("Bearer "):
+            supplied = auth[len("Bearer "):].strip()
+        if not supplied:
+            supplied = str(parse_qs(parsed.query).get("access_token", [""])[0] or "").strip()
+        if not supplied or not hmac.compare_digest(
+            supplied.encode("utf-8"), expected.encode("utf-8")
+        ):
+            return False, "invalid access token"
+    return True, ""
 
 # 自然语言 HD2 结果的复用窗口：与 bridge 侧 300 秒数据缓存对齐。
 # 窗口内“再看一眼”直接重发同一份结果，既不重新抓取，也不会发不出来。
@@ -1007,6 +1057,20 @@ class OneBotConnectionMixin:
         self.apply_account_context(context)
 
     async def handle_connection(self, websocket: Any, path: str | None = None) -> None:
+        allowed, reason = _onebot_connection_authorized(
+            websocket, path, getattr(self, "config", None)
+        )
+        if not allowed:
+            LOGGER.warning(
+                "拒绝 OneBot WebSocket 连接：remote=%s reason=%s",
+                getattr(websocket, "remote_address", "unknown"),
+                reason,
+            )
+            try:
+                await websocket.close(code=1008, reason="forbidden")
+            except Exception:
+                pass
+            return
         # NapCat 是反向 WebSocket 客户端：连接建立后持续接收事件，并主动探测
         # get_status。连接存在不等于 QQ 已登录，健康状态还要参考 online/good 回执。
         LOGGER.info("NapCat 已连接：remote=%s", getattr(websocket, "remote_address", "unknown"))

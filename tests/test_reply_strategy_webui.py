@@ -71,7 +71,9 @@ def test_objects_merge_memory_and_policy_entries() -> None:
 
 def test_reply_strategy_routes_are_registered() -> None:
     get_source = inspect.getsource(handler_core.HandlerCoreMixin.do_GET)
-    post_source = inspect.getsource(handler_core.HandlerCoreMixin.do_POST)
+    post_source = inspect.getsource(handler_core.HandlerCoreMixin.do_POST) + inspect.getsource(
+        handler_core.HandlerCoreMixin._dispatch_post
+    )
 
     assert "/api/reply-strategy" in get_source
     assert "/api/reply-strategy" in post_source

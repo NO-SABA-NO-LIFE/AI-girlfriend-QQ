@@ -35,12 +35,13 @@ import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, urlparse, urlsplit
 
 # Allow running against source without installing the package.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 IMAGE_SUFFIXES = {".gif", ".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+MAX_POST_BYTES = 64 * 1024
 REVIEW_DIR = "_review"
 # Pending review images older than this are removed automatically.
 REVIEW_TTL_SECONDS = 2 * 60 * 60
@@ -198,14 +199,36 @@ class GalleryHandler(BaseHTTPRequestHandler):
         else:
             self._send(404, b"not found", "text/plain; charset=utf-8")
 
+    def _origin_allowed(self) -> bool:
+        origin = str(self.headers.get("Origin", "") or "").strip()
+        if not origin:
+            return True
+        try:
+            parsed = urlsplit(origin)
+        except ValueError:
+            return False
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            return False
+        return parsed.netloc.casefold() == str(self.headers.get("Host", "") or "").casefold()
+
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
+        if not self._origin_allowed():
+            self._send_json(403, {"ok": False, "error": "请求来源不匹配"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", 0) or 0)
+        except (TypeError, ValueError):
+            self._send_json(400, {"ok": False, "error": "invalid length"})
+            return
+        if length < 0 or length > MAX_POST_BYTES:
+            self._send_json(413, {"ok": False, "error": "request body too large"})
+            return
         if parsed.path in ("/api/hydrate", "/api/hydrate-all"):
             self._handle_hydration(parsed.path)
             return
         if not self._require_gallery_auth():
             return
-        length = int(self.headers.get("Content-Length", 0) or 0)
         raw = self.rfile.read(length).decode("utf-8") if length else ""
         try:
             if parsed.path == "/api/batch-delete":
@@ -262,7 +285,10 @@ class GalleryHandler(BaseHTTPRequestHandler):
                 ]})
                 return
 
-            length = int(self.headers.get("Content-Length", "0"))
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("invalid length") from exc
             if not 0 < length <= 4096:
                 raise ValueError("invalid length")
             payload = json.loads(self.rfile.read(length))
@@ -445,12 +471,13 @@ class GalleryHandler(BaseHTTPRequestHandler):
         options = "".join(
             f'<option value="{em}">{em}</option>' for em in MANUAL_EMOTIONS
         )
+        safe_rel = html.escape(rel, quote=True)
         return (
             '<div class="actions">'
-            f'<button onclick="approve(this,\'{rel}\')">通过</button>'
+            f'<button data-rel="{safe_rel}" onclick="approve(this)">通过</button>'
             f'<select class="pick">{options}</select>'
-            f'<button class="ghost" onclick="manual(this,\'{rel}\')">手动分类</button>'
-            f'<button class="danger" onclick="del(this,\'{rel}\')">删除</button>'
+            f'<button class="ghost" data-rel="{safe_rel}" onclick="manual(this)">手动分类</button>'
+            f'<button class="danger" data-rel="{safe_rel}" onclick="del(this)">删除</button>'
             '</div>'
         )
 
@@ -458,11 +485,12 @@ class GalleryHandler(BaseHTTPRequestHandler):
         options = "".join(
             f'<option value="{em}">{em}</option>' for em in MANUAL_EMOTIONS
         )
+        safe_rel = html.escape(rel, quote=True)
         return (
             '<div class="actions">'
             f'<select class="pick">{options}</select>'
-            f'<button class="ghost" onclick="reclassify(this,\'{rel}\')">移动</button>'
-            f'<button class="danger" onclick="del(this,\'{rel}\')">删除</button>'
+            f'<button class="ghost" data-rel="{safe_rel}" onclick="reclassify(this)">移动</button>'
+            f'<button class="danger" data-rel="{safe_rel}" onclick="del(this)">删除</button>'
             '</div>'
         )
 
@@ -577,26 +605,30 @@ function post(url, data) {{
     headers:{{'Content-Type':'application/x-www-form-urlencoded'}},
     body:new URLSearchParams(data)}}).then(r => r.json());
 }}
-function approve(btn, path) {{
+function approve(btn) {{
+  const path = btn.dataset.rel;
   btn.disabled = true;
   post('/api/approve', {{path}}).then(res => {{
     if (res.ok) {{ location.reload(); }}
     else {{ alert('视觉分类失败：' + res.error + '\\n请用手动分类选择情绪。'); btn.disabled=false; }}
   }}).catch(e => {{ alert(e); btn.disabled=false; }});
 }}
-function manual(btn, path) {{
+function manual(btn) {{
+  const path = btn.dataset.rel;
   const emotion = btn.parentElement.querySelector('.pick').value;
   post('/api/manual', {{path, emotion}}).then(res => {{
     if (res.ok) location.reload(); else alert(res.error);
   }});
 }}
-function reclassify(btn, path) {{
+function reclassify(btn) {{
+  const path = btn.dataset.rel;
   const emotion = btn.parentElement.querySelector('.pick').value;
   post('/api/reclassify', {{path, emotion}}).then(res => {{
     if (res.ok) location.reload(); else alert(res.error);
   }});
 }}
-function del(btn, path) {{
+function del(btn) {{
+  const path = btn.dataset.rel;
   if (!confirm('确定删除这张图？此操作不可恢复。')) return;
   post('/api/delete', {{path}}).then(res => {{
     if (res.ok) location.reload(); else alert(res.error);
@@ -723,7 +755,7 @@ def _configure_hydration(server: ThreadingHTTPServer, sticker_dir: Path) -> None
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8788)
-    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--dir", default="", help="sticker directory")
     parser.add_argument(
         "--review-ttl", type=int, default=REVIEW_TTL_SECONDS,

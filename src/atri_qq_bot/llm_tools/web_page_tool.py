@@ -10,6 +10,14 @@ from typing import Any
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from .web_safety import sanitize_untrusted_text, wrap_untrusted_web_content
+from ..net_guard import (
+    ensure_public_hostname,
+    is_public_ip,
+    make_public_async_client,
+    open_public_stream,
+    read_response_limited,
+    validate_public_http_url,
+)
 
 
 DEFAULT_WEB_PAGE_MAX_BYTES = 1_500_000
@@ -40,9 +48,7 @@ async def open_web_page(
         ),
     )
     try:
-        import httpx
-
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+        async with make_public_async_client(timeout=timeout) as client:
             for _ in range(MAX_REDIRECTS + 1):
                 await _ensure_public_hostname(current_url)
                 async with client.stream("GET", current_url, headers=_request_headers()) as response:
@@ -90,30 +96,7 @@ async def open_web_page(
 
 
 def validate_public_web_url(value: str) -> str:
-    candidate = str(value or "").strip()
-    if not candidate:
-        return ""
-    try:
-        parsed = urlsplit(candidate)
-    except ValueError:
-        return ""
-    if parsed.scheme.casefold() not in {"http", "https"} or not parsed.hostname:
-        return ""
-    if parsed.username or parsed.password:
-        return ""
-    hostname = parsed.hostname.casefold().rstrip(".")
-    if hostname in {"localhost", "localhost.localdomain"} or hostname.endswith((".local", ".internal", ".localhost")):
-        return ""
-    try:
-        address = ipaddress.ip_address(hostname)
-    except ValueError:
-        address = None
-    if address is not None and not _is_public_ip(address):
-        return ""
-    netloc = hostname
-    if parsed.port:
-        netloc = f"{hostname}:{parsed.port}"
-    return urlunsplit((parsed.scheme.casefold(), netloc, parsed.path or "/", parsed.query, ""))
+    return validate_public_http_url(value)
 
 
 def _prefer_readable_source_url(url: str) -> str:
@@ -134,25 +117,11 @@ def _prefer_readable_source_url(url: str) -> str:
 
 
 async def _ensure_public_hostname(url: str) -> None:
-    hostname = urlsplit(url).hostname or ""
-    infos = await asyncio.to_thread(socket.getaddrinfo, hostname, None, type=socket.SOCK_STREAM)
-    if not infos:
-        raise ValueError("域名无法解析")
-    for info in infos:
-        address = ipaddress.ip_address(info[4][0])
-        if not _is_public_ip(address):
-            raise ValueError("域名解析到了本机或内网地址")
+    await ensure_public_hostname(url)
 
 
 def _is_public_ip(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    return not (
-        address.is_private
-        or address.is_loopback
-        or address.is_link_local
-        or address.is_multicast
-        or address.is_reserved
-        or address.is_unspecified
-    )
+    return is_public_ip(address)
 
 
 class _ReadableHTMLParser(HTMLParser):
@@ -234,14 +203,16 @@ def _request_headers() -> dict[str, str]:
 
 async def _jina_reader_fallback(url: str, max_chars: int, timeout: float) -> str:
     """通过 Jina Reader 前缀服务提取正文，用于绕过强反爬站点。"""
-    import httpx
-
     reader_url = f"https://r.jina.ai/{url}"
     try:
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
-            response = await client.get(reader_url, headers=_request_headers())
+        async with open_public_stream(
+            reader_url, timeout=timeout, headers=_request_headers()
+        ) as (response, _final_url):
             response.raise_for_status()
-            text = response.text
+            raw = await read_response_limited(
+                response, DEFAULT_WEB_PAGE_MAX_BYTES * 2, truncate=True
+            )
+            text = raw.decode(response.encoding or "utf-8", errors="replace")
     except Exception:
         return ""
     # Reader metadata (title/URL) alone isn't page content either.

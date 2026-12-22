@@ -73,7 +73,11 @@ class ToolboxRequestMixin:
         if image_refs_max is None:
             image_refs_max = getattr(self.config, "toolbox_image_refs_max", 4) if attribution else 3
         request = _collect_request(
-            event, plain_text, image_refs_max=image_refs_max, image_attribution=attribution
+            event,
+            plain_text,
+            image_refs_max=image_refs_max,
+            image_attribution=attribution,
+            allow_local_paths=bool(getattr(self.config, "toolbox_local_file_access", False)),
         )
         if not request.has_material:
             return None

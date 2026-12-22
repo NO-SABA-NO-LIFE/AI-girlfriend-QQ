@@ -18,9 +18,20 @@ class _FakeResponse:
     def __init__(self, content: bytes, content_type: str = "image/png") -> None:
         self.content = content
         self.headers = {"content-type": content_type}
+        self.status_code = 200
 
     def raise_for_status(self) -> None:
         return None
+
+    async def aiter_bytes(self):
+        if self.content:
+            yield self.content
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args) -> bool:
+        return False
 
 
 class _FakeDownloadClient:
@@ -33,7 +44,7 @@ class _FakeDownloadClient:
     async def __aexit__(self, *args) -> bool:
         return False
 
-    async def get(self, url: str) -> _FakeResponse:
+    def stream(self, method: str, url: str) -> _FakeResponse:
         return self._response
 
 

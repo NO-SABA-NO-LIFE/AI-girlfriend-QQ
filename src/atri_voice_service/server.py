@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import atexit
 import ctypes
+import hmac
 import json
 import os
 import threading
@@ -101,10 +102,28 @@ def create_server(config: VoiceServiceConfig | None = None) -> VoiceHttpServer:
     app = SpeechApplication(resolved)
 
     class Handler(BaseHTTPRequestHandler):
+        def _authorized(self) -> bool:
+            expected = str(getattr(self.server, "service_token", "") or "")
+            if not expected:
+                return True
+            supplied = str(self.headers.get("Authorization", "") or "").strip()
+            if supplied.startswith("Bearer "):
+                supplied = supplied[len("Bearer "):].strip()
+            if not supplied:
+                supplied = str(self.headers.get("X-Atri-Token", "") or "").strip()
+            if supplied and hmac.compare_digest(
+                supplied.encode("utf-8"), expected.encode("utf-8")
+            ):
+                return True
+            self._json(401, {"ok": False, "error": "语音服务认证失败"})
+            return False
+
         def do_GET(self) -> None:
             path = urlsplit(self.path).path.rstrip("/")
             if path == "/health":
                 self._json(200, app.health())
+                return
+            if not self._authorized():
                 return
             if path == "/v1/singing/jobs":
                 self._json(200, self.server.run_async(app.list_singing_jobs()))
@@ -121,6 +140,8 @@ def create_server(config: VoiceServiceConfig | None = None) -> VoiceHttpServer:
             self._json(404, {"ok": False, "error": "not found"})
 
         def do_POST(self) -> None:
+            if not self._authorized():
+                return
             try:
                 payload = self._request_json()
                 path = urlsplit(self.path).path.rstrip("/")
@@ -172,6 +193,7 @@ def create_server(config: VoiceServiceConfig | None = None) -> VoiceHttpServer:
             return None
 
     server = VoiceHttpServer((resolved.host, resolved.port), Handler)
+    server.service_token = resolved.service_token
     server.asr_provider = app.asr
     if resolved.tts_prewarm_enabled:
         server.run_background(app.prewarm_tts())

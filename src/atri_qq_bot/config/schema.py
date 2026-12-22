@@ -227,6 +227,13 @@ class BotConfig:
     webui_enabled: bool = True
     webui_host: str = "127.0.0.1"
     webui_port: int = 8787
+    # 本机管理面板访问令牌；留空时每次启动自动生成并打印带令牌的入口。
+    webui_token: str = ""
+    # 可选 OneBot WebSocket 共享令牌（NapCat 侧同步配置）。
+    onebot_access_token: str = ""
+    # 本地文件解析默认关闭；开启后也只允许 TOOLBOX_LOCAL_FILE_ROOTS 与媒体目录。
+    toolbox_local_file_access: bool = False
+    toolbox_local_file_roots: tuple[str, ...] = ()
     # 账号管理系统（见 docs/account_system/）。两个开关默认关闭，此时整条链路走
     # 账号化之前的代码路径——"代码部署了但开关没开"等于零行为变化，回退只需改
     # .env 加重启。

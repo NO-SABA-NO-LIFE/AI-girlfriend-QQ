@@ -5,6 +5,7 @@ import contextlib
 import importlib
 import logging
 import os
+import secrets
 import sqlite3
 import sys
 import threading
@@ -163,6 +164,10 @@ class WebUIState:
     def __init__(self, config: BotConfig, server: Any) -> None:
         self.config = config
         self.server = server
+        self.webui_token = (
+            str(getattr(config, "webui_token", "") or os.getenv("WEBUI_TOKEN", "")).strip()
+            or secrets.token_urlsafe(32)
+        )
         self.lock = getattr(server, "_account_config_lock", None) or asyncio.Lock()
         self.group_name_lock = asyncio.Lock()
         self.group_name_refresh_submit_lock = threading.Lock()
@@ -596,6 +601,8 @@ async def start_webui(config: BotConfig, onebot_server: Any) -> Any | None:
     httpd._atri_webui_state = state  # type: ignore[attr-defined]
     state.qzone_automation.start()
     print(f"[webui] Listening on http://{host}:{port}")
+    if state.webui_token:
+        print(f"[webui] Open http://{host}:{port}/?token={state.webui_token}")
     return httpd
 
 

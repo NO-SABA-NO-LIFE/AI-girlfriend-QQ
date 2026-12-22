@@ -5,6 +5,42 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 
+# Office files are ZIP archives; cap member count and uncompressed XML size so
+# a small upload cannot expand into gigabytes and exhaust the 3.8G host.
+MAX_OFFICE_ARCHIVE_MEMBERS = 512
+MAX_OFFICE_PART_BYTES = 8 * 1024 * 1024
+MAX_OFFICE_TOTAL_BYTES = 24 * 1024 * 1024
+
+
+def validate_office_archive(archive: zipfile.ZipFile) -> None:
+    infos = archive.infolist()
+    if len(infos) > MAX_OFFICE_ARCHIVE_MEMBERS:
+        raise ValueError("Office 压缩包内文件数量过多")
+    total = 0
+    for info in infos:
+        if info.file_size > MAX_OFFICE_PART_BYTES:
+            raise ValueError("Office 压缩包单个部件解压后过大")
+        total += max(0, int(info.file_size))
+        if total > MAX_OFFICE_TOTAL_BYTES:
+            raise ValueError("Office 压缩包解压后总体积过大")
+
+
+def read_office_part(
+    archive: zipfile.ZipFile,
+    name: str,
+    *,
+    max_bytes: int = MAX_OFFICE_PART_BYTES,
+) -> bytes:
+    info = archive.getinfo(name)
+    if info.file_size > max_bytes:
+        raise ValueError("Office 部件超过解压大小限制")
+    with archive.open(info) as handle:
+        data = handle.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError("Office 部件超过解压大小限制")
+    return data
+
+
 def _docx_text_part_names(archive: zipfile.ZipFile) -> list[str]:
     names = []
     wanted_prefixes = (
@@ -48,8 +84,8 @@ def _read_xlsx_sheet_refs(archive: zipfile.ZipFile) -> list[tuple[str, str]]:
         if name.startswith("xl/worksheets/sheet") and name.endswith(".xml")
     ]
     try:
-        workbook = ElementTree.fromstring(archive.read("xl/workbook.xml"))
-        rels = ElementTree.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+        workbook = ElementTree.fromstring(read_office_part(archive, "xl/workbook.xml"))
+        rels = ElementTree.fromstring(read_office_part(archive, "xl/_rels/workbook.xml.rels"))
     except KeyError:
         return fallback
 
@@ -81,7 +117,7 @@ def _read_xlsx_sheet_refs(archive: zipfile.ZipFile) -> list[tuple[str, str]]:
 
 def _read_xlsx_shared_strings(archive: zipfile.ZipFile) -> list[str]:
     try:
-        root = ElementTree.fromstring(archive.read("xl/sharedStrings.xml"))
+        root = ElementTree.fromstring(read_office_part(archive, "xl/sharedStrings.xml"))
     except KeyError:
         return []
     strings = []
@@ -101,7 +137,7 @@ def _read_xlsx_sheet_rows(
     sheet_name: str,
     shared: list[str],
 ) -> list[list[str]]:
-    root = ElementTree.fromstring(archive.read(sheet_name))
+    root = ElementTree.fromstring(read_office_part(archive, sheet_name))
     rows: list[list[str]] = []
     for row in root.iter():
         if not row.tag.endswith("}row"):

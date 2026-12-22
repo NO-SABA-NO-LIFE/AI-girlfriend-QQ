@@ -22,6 +22,7 @@ from .visual_origin import (
 URL_RE = re.compile(r"https?://[^\s<>\]）)\"']+", re.IGNORECASE)
 IMAGE_PLACEHOLDER_RE = re.compile(r"\[(?:表情包/图片|动画表情)(?::[^\]\n]*)?\]")
 WINDOWS_PATH_RE = re.compile(r"(?:[A-Za-z]:\\[^\r\n\"'<>]+)")
+POSIX_PATH_RE = re.compile(r"(?<![\w:/])/(?:[^\s\"'<>]+)")
 TEXT_EXTENSIONS = {".txt", ".md", ".log", ".csv", ".tsv", ".json"}
 DOC_EXTENSIONS = {".docx", ".pdf"}
 SHEET_EXTENSIONS = {".xlsx"}
@@ -110,6 +111,7 @@ def _collect_request(
     *,
     image_refs_max: int | None = None,
     image_attribution: bool = True,
+    allow_local_paths: bool = False,
 ) -> _MaterialRequest:
     request = _MaterialRequest()
     message = event.get("message")
@@ -119,7 +121,10 @@ def _collect_request(
         # Those refs belong exclusively to their attributed image segments.
         material_text = IMAGE_PLACEHOLDER_RE.sub("", plain_text)
     request.urls.extend(_extract_urls(material_text))
-    request.paths.extend(_extract_paths(material_text))
+    # Local paths typed in chat are ignored unless the operator explicitly
+    # enables TOOLBOX_LOCAL_FILE_ACCESS (restricted further by allowed roots).
+    if allow_local_paths:
+        request.paths.extend(_extract_paths(material_text))
     for url in request.urls:
         title = _plain_share_title(plain_text, url)
         if title:
@@ -480,7 +485,9 @@ def _extract_urls(text: str) -> list[str]:
 
 def _extract_paths(text: str) -> list[Path]:
     paths = []
-    for match in WINDOWS_PATH_RE.findall(text or ""):
+    candidates = list(WINDOWS_PATH_RE.findall(text or ""))
+    candidates.extend(POSIX_PATH_RE.findall(text or ""))
+    for match in candidates:
         cleaned = match.strip().rstrip("，。！？!?")
         suffix = Path(cleaned).suffix.lower()
         if suffix in TEXT_EXTENSIONS | DOC_EXTENSIONS | SHEET_EXTENSIONS | IMAGE_EXTENSIONS | VIDEO_EXTENSIONS:

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import socket
 import subprocess
 import time
@@ -25,11 +26,35 @@ BRIDGE_DIR = PROJECT_ROOT / "tools" / "onebot-qzone"
 BRIDGE_SCRIPT = BRIDGE_DIR / "start_bridge.ps1"
 BRIDGE_PORT = 5700
 BRIDGE_HOST = "127.0.0.1"
+TOKEN_PATH = PROJECT_ROOT / "data" / "runtime" / "qzone-bridge-token"
 
 _PORT_PROBE_TIMEOUT_SECONDS = 0.4
 _START_WAIT_SECONDS = 25.0
 _STOP_WAIT_SECONDS = 10.0
 _STATUS_TIMEOUT_SECONDS = 3.0
+
+
+def bridge_token() -> str:
+    """Return the QZone bridge shared token, generating a persistent one."""
+    env_token = str(os.getenv("QZONE_BRIDGE_TOKEN", "") or "").strip()
+    if env_token:
+        return env_token
+    try:
+        existing = TOKEN_PATH.read_text(encoding="utf-8").strip()
+        if len(existing) >= 24:
+            return existing
+    except OSError:
+        pass
+    token = secrets.token_urlsafe(32)
+    try:
+        TOKEN_PATH.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(str(TOKEN_PATH), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(token)
+        os.chmod(TOKEN_PATH, 0o600)
+    except OSError:
+        return token
+    return token
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
@@ -102,7 +127,7 @@ def _bridge_status_payload() -> dict[str, Any] | None:
     """读取 Bridge 自己的 /status；失败返回 None（不抛异常给 WebUI）。"""
 
     headers = {"Accept": "application/json"}
-    token = str(os.getenv("QZONE_BRIDGE_TOKEN", "") or "").strip()
+    token = bridge_token()
     if token:
         headers["Authorization"] = f"Bearer {token}"
     request = Request(f"http://{BRIDGE_HOST}:{BRIDGE_PORT}/status", headers=headers)
@@ -158,6 +183,8 @@ def start_bridge(*, wait_seconds: float = _START_WAIT_SECONDS) -> dict[str, Any]
             | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             | getattr(subprocess, "CREATE_NO_WINDOW", 0)
         )
+    launch_env = os.environ.copy()
+    launch_env["QZONE_BRIDGE_TOKEN"] = bridge_token()
     subprocess.Popen(
         [
             "powershell.exe",
@@ -168,6 +195,7 @@ def start_bridge(*, wait_seconds: float = _START_WAIT_SECONDS) -> dict[str, Any]
             str(BRIDGE_SCRIPT),
         ],
         cwd=str(BRIDGE_DIR),
+        env=launch_env,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

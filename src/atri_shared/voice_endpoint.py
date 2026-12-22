@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import os
+import secrets
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from dotenv import dotenv_values
 
-from atri_qq_bot.runtime.paths import ENV_PATH
+from atri_qq_bot.runtime.paths import ENV_PATH, PROJECT_ROOT
 
 
 def validate_port(value: object) -> int:
@@ -41,3 +43,47 @@ def qq_voice_profile() -> str:
     """Follow QQ's saved voice without starting QQ or caching stale UI settings."""
     values = dotenv_values(ENV_PATH, encoding="utf-8-sig")
     return str(values.get("VOICE_PROFILE") or os.getenv("VOICE_PROFILE") or "atri").strip()
+
+
+def voice_service_token() -> str:
+    """Return a shared token for the local voice HTTP service.
+
+    Uses ATRI_VOICE_SERVICE_TOKEN when configured, otherwise a persistent
+    0600 token file under data/voice so bot and service processes agree.
+    """
+    configured = str(os.getenv("ATRI_VOICE_SERVICE_TOKEN", "") or "").strip()
+    if not configured:
+        try:
+            configured = str(
+                dotenv_values(ENV_PATH, encoding="utf-8-sig").get(
+                    "ATRI_VOICE_SERVICE_TOKEN"
+                )
+                or ""
+            ).strip()
+        except Exception:
+            configured = ""
+    if configured:
+        return configured
+    token_path = Path(
+        os.getenv("ATRI_VOICE_TOKEN_FILE")
+        or (PROJECT_ROOT / "data" / "voice" / "service.token")
+    ).expanduser()
+    try:
+        existing = token_path.read_text(encoding="utf-8").strip()
+        if len(existing) >= 24:
+            return existing
+    except OSError:
+        pass
+    token_path.parent.mkdir(parents=True, exist_ok=True)
+    token = secrets.token_urlsafe(32)
+    try:
+        fd = os.open(str(token_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return token_path.read_text(encoding="utf-8").strip() or token
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(token)
+        os.chmod(token_path, 0o600)
+    except OSError:
+        pass
+    return token

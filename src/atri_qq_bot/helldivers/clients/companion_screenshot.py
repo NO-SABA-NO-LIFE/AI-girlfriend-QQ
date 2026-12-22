@@ -223,6 +223,36 @@ async () => {
 }
 """.strip()
 
+_WIKI_STRIP_TAGS_RE = re.compile(
+    r"(?is)<(script|iframe|object|embed|base|link)\b[^>]*>.*?</\1\s*>|<(script|iframe|object|embed|base|link)\b[^>]*/?>"
+)
+_WIKI_EVENT_ATTR_RE = re.compile(
+    r"(?i)\s+on[a-z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)"
+)
+_WIKI_REFRESH_META_RE = re.compile(
+    r"(?is)<meta\b[^>]*http-equiv\s*=\s*['\"]?refresh['\"]?[^>]*>"
+)
+_WIKI_CSP_META = (
+    '<meta http-equiv="Content-Security-Policy" content="'
+    "default-src 'none'; img-src http: https: data:; "
+    "style-src 'unsafe-inline' http: https:; font-src http: https: data:; "
+    "script-src 'none'; connect-src 'none'; frame-src 'none'; "
+    "object-src 'none'; media-src 'none';\">"
+)
+
+
+def sanitize_wiki_html_for_render(html: str) -> str:
+    """Strip active content/event handlers and inject a strict CSP meta tag."""
+    cleaned = str(html or "")
+    cleaned = _WIKI_STRIP_TAGS_RE.sub("", cleaned)
+    cleaned = _WIKI_REFRESH_META_RE.sub("", cleaned)
+    cleaned = _WIKI_EVENT_ATTR_RE.sub("", cleaned)
+    head = re.search(r"(?is)<head\b[^>]*>", cleaned)
+    if head:
+        return cleaned[: head.end()] + _WIKI_CSP_META + cleaned[head.end() :]
+    return _WIKI_CSP_META + cleaned
+
+
 class CompanionScreenshotError(RuntimeError):
     """Base exception for Companion screenshot failures."""
 
@@ -705,7 +735,7 @@ class CompanionPlaywrightClient:
                 playwright = await async_playwright().start()
                 browser = await playwright.chromium.launch(
                     headless=True,
-                    args=["--no-sandbox", "--disable-dev-shm-usage"],
+                    args=["--disable-dev-shm-usage"],
                 )
             except Exception as exc:
                 try:
@@ -783,14 +813,43 @@ class CompanionPlaywrightClient:
                 device_scale_factor=1.5,
                 locale="zh-CN",
                 ignore_https_errors=True,
+                service_workers="block",
             )
+            checked_hosts: dict[str, bool] = {}
+
+            async def _guard_request(route: Any) -> None:
+                url = str(getattr(route.request, "url", "") or "")
+                if url.startswith(("data:", "blob:")):
+                    await route.continue_()
+                    return
+                try:
+                    parsed = urlsplit(url)
+                    host = (parsed.hostname or "").casefold()
+                    if parsed.scheme not in {"http", "https"} or not host:
+                        raise ValueError("unsupported scheme")
+                    if host not in checked_hosts:
+                        from ...net_guard import ensure_public_hostname, validate_public_http_url
+
+                        safe = validate_public_http_url(url)
+                        if not safe:
+                            raise ValueError("unsafe host")
+                        await ensure_public_hostname(safe)
+                        checked_hosts[host] = True
+                    elif not checked_hosts[host]:
+                        raise ValueError("unsafe host")
+                except Exception:
+                    await route.abort()
+                    return
+                await route.continue_()
+
+            await context.route("**/*", _guard_request)
             page = await context.new_page()
             failed: list[str] = []
             page.on("requestfailed", lambda request: failed.append(request.url))
             parts: list[Path] = []
             try:
                 await page.set_content(
-                    html,
+                    sanitize_wiki_html_for_render(html),
                     wait_until="domcontentloaded",
                     timeout=min(30_000, self.timeout * 1000),
                 )
