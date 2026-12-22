@@ -25,11 +25,18 @@ from .prompt_rules import (
 )
 from .reply_fallbacks import _provider_payload_overrides
 from .reply_rules import (
+    _extract_emotion_tag,
     _has_abstract_trigger,
     _needs_proactive_grounding_repair,
     _needs_topic_guidance_repair,
     _normalize_reply,
 )
+
+
+def _clean_proactive_reply(value: Any) -> str:
+    """Strip internal emotion markers before proactive reply checks/delivery."""
+    _, cleaned = _extract_emotion_tag(str(value or ""))
+    return _normalize_reply(cleaned)
 
 
 class EngineProactiveMixin:
@@ -187,7 +194,7 @@ class EngineProactiveMixin:
                     followup_payload["messages"] = messages
                     data = await self._post_chat_completion(client, headers, followup_payload)
                     message = data["choices"][0]["message"]
-            content = _normalize_reply(str(message.get("content") or ""))
+            content = _clean_proactive_reply(message.get("content"))
             has_voice = conversation_id in self._pending_voice_requests
             if not has_voice and human_pipeline:
                 review_messages = list(messages)
@@ -218,8 +225,8 @@ class EngineProactiveMixin:
                         headers,
                         review_payload,
                     )
-                reviewed_content = _normalize_reply(
-                    str(reviewed["choices"][0]["message"].get("content") or "")
+                reviewed_content = _clean_proactive_reply(
+                    reviewed["choices"][0]["message"].get("content")
                 ).strip()
                 if reviewed_content:
                     content = reviewed_content
@@ -257,8 +264,8 @@ class EngineProactiveMixin:
                         headers,
                         repair_payload,
                     )
-                content = _normalize_reply(
-                    str(repaired["choices"][0]["message"].get("content") or "")
+                content = _clean_proactive_reply(
+                    repaired["choices"][0]["message"].get("content")
                 )
                 if _needs_proactive_grounding_repair(content) or _needs_topic_guidance_repair(
                     content,
@@ -283,6 +290,7 @@ class EngineProactiveMixin:
                     "source": "skipped-quality",
                     "error": "主动消息复核后仍缺少可靠依据或自然话题",
                 }
+            _, content = _extract_emotion_tag(content)
             content = content.strip()[: int(policy.get("max_chars", 90))].strip()
             if not content and not has_voice:
                 raise RuntimeError("模型返回空消息")

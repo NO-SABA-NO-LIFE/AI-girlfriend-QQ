@@ -94,6 +94,14 @@ def test_extract_emotion_tag_uses_last_valid_when_later_token_invalid() -> None:
     assert cleaned.strip() == "正文"
 
 
+def test_extract_emotion_tag_strips_dangling_truncated_marker() -> None:
+    label, cleaned = _extract_emotion_tag("正文\n[[emotion:teas")
+
+    assert label == ""
+    assert "[[emotion" not in cleaned
+    assert cleaned.strip() == "正文"
+
+
 # --- choose：标签优先于关键词 ---
 
 

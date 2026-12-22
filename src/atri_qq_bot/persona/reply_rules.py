@@ -1318,6 +1318,11 @@ def _direct_answer_override(
 _EMOTION_TAG_RE = re.compile(
     r"\[\[\s*emotion\s*:\s*([^\[\]\n]+?)\s*\]\]", re.IGNORECASE
 )
+# 模型输出被 max_tokens 或字符截断时，末尾可能只剩半个标记（例如 ``[[emotion:teas``）。
+# 完整标记剥离后再清理这种悬空尾巴，避免内部标签漏到聊天文本里。
+_EMOTION_TAG_PARTIAL_RE = re.compile(
+    r"\[\[\s*emotion(?:\s*:[^\n]*)?\s*$", re.IGNORECASE
+)
 # 合法标签与 docs/prompts/sticker_emotion.md 的英文情绪词对齐。
 _EMOTION_TAG_LABELS = frozenset(
     {
@@ -1386,14 +1391,15 @@ def _extract_emotion_tag(reply_text: str) -> tuple[str, str]:
     """
     text = str(reply_text or "")
     matches = list(_EMOTION_TAG_RE.finditer(text))
-    if not matches:
-        return "", text
     label = ""
     for match in reversed(matches):
         label = _normalize_emotion_label(match.group(1))
         if label:
             break
     cleaned = _EMOTION_TAG_RE.sub("", text)
+    cleaned = _EMOTION_TAG_PARTIAL_RE.sub("", cleaned)
+    if not matches and cleaned == text:
+        return "", text
     return label, cleaned
 
 

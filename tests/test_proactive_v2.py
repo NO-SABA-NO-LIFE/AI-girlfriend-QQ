@@ -490,3 +490,80 @@ def test_group_generation_uses_public_group_context_and_guides_topic(
     assert "最近怎么样" in prompt
     assert "近期关键词" not in prompt
     assert "只有标记为“用户”的原话" in prompt
+
+
+def _proactive_config(tmp_path: Path) -> BotConfig:
+    return BotConfig(
+        bot_qq=100000001,
+        host="127.0.0.1",
+        port=8765,
+        reply_mode="smart",
+        openai_api_key="test-key",
+        openai_base_url="https://example.invalid/v1",
+        openai_model="test-model",
+        temperature=0.7,
+        max_tokens=180,
+        memory_path=tmp_path / "users.json",
+    )
+
+
+def test_proactive_generation_strips_emotion_tags_from_initial_and_review_replies(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engine = AtriReplyEngine(_proactive_config(tmp_path))
+    calls: list[dict[str, object]] = []
+
+    async def fake_post(client, headers, payload):
+        calls.append(payload)
+        if len(calls) == 1:
+            return {"choices": [{"message": {"content": "章鱼居然有三颗心脏。你觉得这种算不算另一种意义上的高性能？\n[[emotion:proud]]"}}]}
+        return {"choices": [{"message": {"content": "章鱼居然有三颗心脏。你觉得这种算不算另一种意义上的高性能？[[emotion:care]]"}}]}
+
+    monkeypatch.setattr(engine, "_post_chat_completion", fake_post)
+    result = asyncio.run(
+        engine.generate_proactive_message(
+            "private:50001",
+            "check_in",
+            default_proactive_policy(),
+            datetime(2026, 7, 14, 14, 0, tzinfo=CHINA),
+        )
+    )
+
+    assert result["source"] == "ai-reviewed"
+    assert "[[emotion" not in result["text"]
+    assert "proud" not in result["text"]
+    assert "care" not in result["text"]
+    review_messages = calls[1]["messages"]
+    assistant_contents = [
+        str(message.get("content") or "")
+        for message in review_messages
+        if isinstance(message, dict) and message.get("role") == "assistant"
+    ]
+    assert assistant_contents
+    assert all("[[emotion" not in content for content in assistant_contents)
+
+
+def test_proactive_generation_does_not_truncate_into_emotion_tag(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engine = AtriReplyEngine(_proactive_config(tmp_path))
+    body = "章鱼居然有三颗心脏，你觉得这种算不算另一种意义上的高性能？"
+    policy = dict(default_proactive_policy(), max_chars=len(body) + 6)
+
+    async def fake_post(client, headers, payload):
+        return {"choices": [{"message": {"content": body + "[[emotion:teasing]]"}}]}
+
+    monkeypatch.setattr(engine, "_post_chat_completion", fake_post)
+    result = asyncio.run(
+        engine.generate_proactive_message(
+            "private:50001",
+            "check_in",
+            policy,
+            datetime(2026, 7, 14, 14, 0, tzinfo=CHINA),
+        )
+    )
+
+    assert result["text"] == body
+    assert "[[" not in result["text"]
