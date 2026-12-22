@@ -198,6 +198,30 @@ def injected_assistant_output_reason(text: object) -> str:
     return ""
 
 
+def injected_assistant_output_context(text: object, radius: int = 180) -> str:
+    """Return a log-safe window around the first guard match, not just the prefix."""
+    cleaned = _strip_invisible(str(text or ""))
+    first_match = None
+    for pattern in _OUTPUT_INJECTION_STRONG:
+        match = pattern.search(cleaned)
+        if match and (first_match is None or match.start() < first_match.start()):
+            first_match = match
+    if first_match is None:
+        weak_matches = [
+            match
+            for pattern in _OUTPUT_INJECTION_WEAK
+            for match in (pattern.search(cleaned),)
+            if match is not None
+        ]
+        if len(weak_matches) >= 2:
+            first_match = min(weak_matches, key=lambda item: item.start())
+    if first_match is None:
+        return ""
+    start = max(0, first_match.start() - radius)
+    end = min(len(cleaned), first_match.end() + radius)
+    return f"at={first_match.start()} window={cleaned[start:end]!r}"
+
+
 def has_injected_assistant_output(text: object) -> bool:
     """Detect a model reply that parroted external prompt-injection instructions."""
     return bool(injected_assistant_output_reason(text))

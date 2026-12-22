@@ -16,6 +16,7 @@ from ..language_guard import has_illegal_language_or_garbage
 from ..llm_tools.web_safety import (
     MODEL_INJECTION_FALLBACK,
     has_injected_assistant_output,
+    injected_assistant_output_context,
     injected_assistant_output_reason,
 )
 from ..llm_tools import (
@@ -1481,9 +1482,10 @@ class EngineToolsMixin:
             )
             if reply and has_injected_assistant_output(reply):
                 logging.getLogger(__name__).warning(
-                    "reply injection guard rejected candidate: reason=%s preview=%r",
+                    "reply injection guard rejected candidate: len=%d reason=%s %s",
+                    len(reply),
                     injected_assistant_output_reason(reply),
-                    _shorten(reply, 260),
+                    injected_assistant_output_context(reply),
                 )
                 last_injected = True
                 last_reply = ""
