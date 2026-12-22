@@ -12,10 +12,12 @@ from atri_qq_bot.toolbox import ToolAnalysisResult
 from atri_qq_bot.persona.engine_context import (
     _drop_repeated_reply_parts,
     _is_repeat_request,
+    _reply_echoes_old_messages,
     _reply_repeats_recent,
 )
 from atri_qq_bot.persona.reply_rules import (
     _looks_like_history_dump,
+    _reply_degeneration_reason,
     _strip_time_conflict_parts,
     _time_conflict_terms,
     _time_guard_prompt,
@@ -526,3 +528,83 @@ def test_group_visual_turn_keeps_real_roles(tmp_path) -> None:
         "这张图是鸟喷的数据" in str(message.get("content") or "")
         for message in messages
     )
+
+
+def test_degenerate_repetition_and_citation_markup_are_flagged() -> None:
+    garbage = (
+        "我我查到一些相关案例了！ 绝地潜兵2的 Mod 确实存在 查到一些相关案例了！ "
+        "绝地潜兵2的 Mod 确实存在 「房主生效、客机不生效」 的情况，而且不一定是安装错误。"
+        "关键在于 Mod 的运行逻辑： 有些只在房主端执行，有些只修改本地客户端，"
+        "还有些需要专门实现主客机同步。例如，2026 年的几个 Mod 已经明确区分了 Host 和 Client 模式。"
+        " <Cite refs=[\"turn546932search3\",\"turn546932search9\"]/>"
+        "我我把原因归成四类： 1、房主 把原因归成四类： 1、房主权威逻辑： "
+        "修改敌人生成、任务状态、主权威逻辑： 修改敌人生成、任务状态、全局机制的 Mod，"
+        "可能只读取房主的游戏状态。 2、客户端没有安装： 有些 Mod 必须每个玩家单独"
+        "全局机制的 Mod，可能只读取房主的游戏状态。 2、客户端没有安装： 有些 Mod 必须每个玩家单独安装，"
+        "才能在自己的客户端生效。 3、没有主客机同步： Mod 修改了本地数据，却没有处理网络同步，"
+        "导致房主看得到，客机看不到。 4、加载器或版本不兼容： 尤其要检查 Bingus Shared Loader、MDL3 等前置。"
+    )
+    assert "引用标记" in _reply_degeneration_reason(garbage)
+
+
+def test_normal_long_hd2_reply_is_not_degenerate() -> None:
+    reply = (
+        "绝地潜兵2的 Mod 分房主端和客户端很正常。先看是不是只有房主执行了逻辑，"
+        "再看客机有没有装同一个 Mod，最后检查双方版本和加载器是否一致。"
+        "如果 Mod 改了敌人刷新或任务状态，本来就得由房主同步给客机；"
+        "只改本地界面或音效的 Mod，反而每个玩家各装各的就行。"
+    )
+    assert _reply_degeneration_reason(reply) == ""
+
+
+def test_reply_echoing_old_assistant_messages_is_flagged() -> None:
+    old = "去吧去吧，可别再跟昨天一样修到彻底没电。要是又被那烂代码气到，随时回来找高性能的我吐槽，听到没？"
+    reply = old + "房主和客机都要装同一个 Mod，再看版本和加载器是否一致。"
+    assert _reply_echoes_old_messages(reply, [old]) is True
+    assert _reply_echoes_old_messages("房主和客机都要装同一个 Mod，再看版本和加载器是否一致。", [old]) is False
+
+
+def test_guarded_api_retries_degenerate_output(tmp_path, monkeypatch) -> None:
+    config = BotConfig(
+        bot_qq=100000001,
+        host="127.0.0.1",
+        port=8765,
+        reply_mode="smart",
+        openai_api_key="test-key",
+        openai_base_url="https://example.test/v1",
+        openai_model="test-model",
+        temperature=0.4,
+        max_tokens=350,
+        memory_path=tmp_path / "memory.json",
+        llm_tools_enabled=False,
+        chat_quality_retries=1,
+    )
+    engine = AtriReplyEngine(config)
+    garbage = (
+        "我我查到一些相关案例了！ 绝地潜兵2的 Mod 确实存在 查到一些相关案例了！ "
+        "绝地潜兵2的 Mod 确实存在 「房主生效、客机不生效」 的情况，而且不一定是安装错误。"
+        "关键在于 Mod 的运行逻辑： 有些只在房主端执行，有些只修改本地客户端，"
+        "还有些需要专门实现主客机同步。例如，2026 年的几个 Mod 已经明确区分了 Host 和 Client 模式。"
+        " <Cite refs=[\"turn546932search3\",\"turn546932search9\"]/>"
+        "我我把原因归成四类： 1、房主 把原因归成四类： 1、房主权威逻辑： "
+        "修改敌人生成、任务状态、主权威逻辑： 修改敌人生成、任务状态、全局机制的 Mod，"
+        "可能只读取房主的游戏状态。 2、客户端没有安装： 有些 Mod 必须每个玩家单独"
+        "全局机制的 Mod，可能只读取房主的游戏状态。 2、客户端没有安装： 有些 Mod 必须每个玩家单独安装，"
+        "才能在自己的客户端生效。 3、没有主客机同步： Mod 修改了本地数据，却没有处理网络同步，"
+        "导致房主看得到，客机看不到。 4、加载器或版本不兼容： 尤其要检查 Bingus Shared Loader、MDL3 等前置。"
+    )
+    calls = {"count": 0}
+
+    async def flaky_api(*args, **kwargs):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return garbage
+        return "房主和客机都要装同一个 Mod，再检查版本和加载器是否一致。"
+
+    monkeypatch.setattr(engine, "_reply_with_api", flaky_api)
+    reply = asyncio.run(
+        engine._reply_with_guarded_api("private:1", "帮我搜一下绝地潜兵2 mod", "主人")
+    )
+    assert calls["count"] == 2
+    assert "<Cite" not in reply
+    assert "房主和客机都要装" in reply

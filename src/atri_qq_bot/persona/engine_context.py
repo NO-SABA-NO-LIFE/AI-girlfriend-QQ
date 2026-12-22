@@ -137,6 +137,29 @@ def _reply_repeats_recent(reply_text: str, old_replies: list[str] | tuple[str, .
     return repeated_chars >= 10 and repeated_chars / total_chars >= 0.45
 
 
+def _reply_echoes_old_messages(
+    reply_text: str, old_replies: list[str] | tuple[str, ...]
+) -> bool:
+    """检测新回复是否整句搬用了历史里的旧 assistant 消息。
+
+    与“复读率”不同，这里不看重复占比：只要把多句旧回复拼到新回复里，
+    哪怕新内容很长，也说明模型把聊天记录当续写模板了。
+    """
+    compact_reply = _repeat_compact(reply_text)
+    if len(compact_reply) < _MIN_REPEAT_CHARS:
+        return False
+    old_compacts = [_repeat_compact(old) for old in old_replies if str(old).strip()]
+    if not old_compacts:
+        return False
+    matched: set[str] = set()
+    for unit in _repeat_units(reply_text):
+        if len(unit) < 12 or unit in matched:
+            continue
+        if any(unit in old_compact for old_compact in old_compacts):
+            matched.add(unit)
+    return sum(len(unit) for unit in matched) >= 40
+
+
 def _drop_repeated_reply_parts(reply_text: str, old_replies: list[str] | tuple[str, ...]) -> str:
     """去掉与旧回复完全相同的整句，保留其余新内容。"""
     old_compact = "\n".join(_repeat_compact(old) for old in old_replies)
@@ -383,6 +406,33 @@ class EngineContextMixin:
             ):
                 old_replies.append(text)
         return old_replies[-limit:]
+
+    def _reply_echoes_history(
+        self,
+        conversation_id: str,
+        user_text: str,
+        reply_text: str,
+    ) -> bool:
+        if _is_repeat_request(user_text):
+            return False
+        old_replies = list(self._recent_replies[conversation_id])
+        try:
+            entries = self.memory.recent_history(conversation_id, limit=40)
+        except Exception:
+            entries = []
+        for entry in entries:
+            if str(entry.get("role") or "") != "assistant":
+                continue
+            text = str(entry.get("text") or "").strip()
+            try:
+                at = float(entry.get("at"))
+            except (TypeError, ValueError):
+                continue
+            if time.time() - at > 48 * 3600:
+                continue
+            if text and text not in old_replies:
+                old_replies.append(text)
+        return _reply_echoes_old_messages(reply_text, old_replies)
 
     def _repeats_recent_reply(
         self,

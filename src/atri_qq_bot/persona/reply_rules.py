@@ -358,6 +358,39 @@ _CLOCK_CLAIM_RE = re.compile(
 )
 
 
+_INTERNAL_CITATION_MARKUP_RE = re.compile(
+    r"<\s*/?\s*cite\b|\brefs\s*=",
+    re.IGNORECASE,
+)
+_DEGENERATE_REPEAT_NOISE_RE = re.compile(
+    r"[\s，。！？!?~～、,.；;：:…「」『』“”\"'（）()\[\]【】<>/\\{}|=_-]+"
+)
+
+
+def _reply_degeneration_reason(reply_text: str) -> str:
+    """检测模型退化输出的确定性特征：内部引用标记、大段自重复/复读。"""
+    text = str(reply_text or "")
+    if _INTERNAL_CITATION_MARKUP_RE.search(text):
+        return "包含内部引用标记"
+    compact = _DEGENERATE_REPEAT_NOISE_RE.sub("", text).lower()
+    if len(compact) < 100:
+        return ""
+    window = 12
+    positions: dict[str, list[int]] = {}
+    for index in range(len(compact) - window + 1):
+        gram = compact[index : index + window]
+        positions.setdefault(gram, []).append(index)
+    covered: set[int] = set()
+    for indexes in positions.values():
+        if len(indexes) < 2:
+            continue
+        for start in indexes:
+            covered.update(range(start, start + window))
+    if len(covered) >= 40 and len(covered) / len(compact) >= 0.30:
+        return "大段重复或复读"
+    return ""
+
+
 def _looks_like_history_dump(reply_text: str) -> bool:
     """识别把多段旧回复、多个时间点和问候拼在一起的超长回复。
 
