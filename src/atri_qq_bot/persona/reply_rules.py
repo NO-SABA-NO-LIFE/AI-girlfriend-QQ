@@ -359,7 +359,7 @@ _CLOCK_CLAIM_RE = re.compile(
 
 
 _INTERNAL_CITATION_MARKUP_RE = re.compile(
-    r"<\s*/?\s*cite\b|\brefs\s*=",
+    r"<\s*cite\b[^>]*\brefs\s*=|\bturn\d+(?:search|view)\d+\b",
     re.IGNORECASE,
 )
 _DEGENERATE_REPEAT_NOISE_RE = re.compile(

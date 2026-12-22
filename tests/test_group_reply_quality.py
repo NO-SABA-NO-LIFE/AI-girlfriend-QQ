@@ -608,3 +608,8 @@ def test_guarded_api_retries_degenerate_output(tmp_path, monkeypatch) -> None:
     assert calls["count"] == 2
     assert "<Cite" not in reply
     assert "房主和客机都要装" in reply
+
+
+def test_plain_html_cite_explanation_is_not_flagged() -> None:
+    reply = "HTML 里的引用标签写成 <cite>书名</cite> 就行，一般放在引文后面。"
+    assert _reply_degeneration_reason(reply) == ""
