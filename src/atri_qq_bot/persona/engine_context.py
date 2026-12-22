@@ -8,6 +8,7 @@ from typing import Any
 
 from ..group_reply_focus import relative_time_label
 from ..language_guard import has_illegal_language_or_garbage
+from ..llm_tools.web_safety import has_injected_assistant_output
 from ..memory import is_memory_pollution_text
 from .input_helpers import _intent_text, _shorten
 from .prompt_rules import (
@@ -187,7 +188,10 @@ class EngineContextMixin:
                     ),
                 }
             )
-        if not is_memory_pollution_text(reply_text):
+        if (
+            not is_memory_pollution_text(reply_text)
+            and not has_injected_assistant_output(reply_text)
+        ):
             self._history[conversation_id].append({"role": "assistant", "content": reply_text})
             self._recent_replies[conversation_id].append(reply_text)
 
@@ -211,6 +215,8 @@ class EngineContextMixin:
                 continue
             role = entry.get("role")
             if role == "assistant" and _looks_like_history_dump(text):
+                continue
+            if role == "assistant" and has_injected_assistant_output(text):
                 continue
             if (
                 not skipped_current
@@ -277,6 +283,8 @@ class EngineContextMixin:
             if role == "assistant" and not include_assistant:
                 continue
             if role == "assistant" and _looks_like_history_dump(text):
+                continue
+            if role == "assistant" and has_injected_assistant_output(text):
                 continue
             if within_seconds is not None:
                 # 视觉轮按时间窗成对剔除陈旧对话。reversed 从新到旧，时间戳单调
@@ -467,6 +475,8 @@ class EngineContextMixin:
             raise RuntimeError("模型最终回复包含乱码或异常语言")
         if has_prompt_leak(reply_text):
             raise RuntimeError("模型最终回复泄漏系统提示词或内部规则")
+        if has_injected_assistant_output(reply_text):
+            raise RuntimeError("模型最终回复复述了外部提示词注入内容")
         return reply_text
 
     def _fallback_reply(self, conversation_id: str, text: str) -> str:

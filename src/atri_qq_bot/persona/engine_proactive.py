@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any
 
 from ..group_chat import group_nudge_text
+from ..llm_tools.web_safety import has_injected_assistant_output
 from ..llm_tools import (
     AUTOMATIC_TOOL_INSTRUCTION_PROMPT,
     append_tool_results,
@@ -36,7 +37,10 @@ from .reply_rules import (
 def _clean_proactive_reply(value: Any) -> str:
     """Strip internal emotion markers before proactive reply checks/delivery."""
     _, cleaned = _extract_emotion_tag(str(value or ""))
-    return _normalize_reply(cleaned)
+    normalized = _normalize_reply(cleaned)
+    if has_injected_assistant_output(normalized):
+        return ""
+    return normalized
 
 
 class EngineProactiveMixin:

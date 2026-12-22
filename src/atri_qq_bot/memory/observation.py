@@ -51,6 +51,7 @@ from .profile_rules import (
     _remember_important_interaction,
     _structured_memory_profile,
 )
+from ..llm_tools.web_safety import has_injected_assistant_output
 from .rule_common import (
     DEFAULT_AFFECTION,
     GROUP_ACTIVITY_DEFAULT,
@@ -180,7 +181,9 @@ class MemoryObservationMixin:
         sent_sticker: bool = False,
         now: float | None = None,
     ) -> None:
-        if conversation_id.startswith("private:") and not is_memory_pollution_text(reply_text):
+        if is_memory_pollution_text(reply_text) or has_injected_assistant_output(reply_text):
+            return
+        if conversation_id.startswith("private:"):
             try:
                 self.knowledge.create(conversation_id, str(reply_text or ""), kind="assistant",
                                       title="亚托莉回复", occurred_at=now, coverage="assistant_output")
@@ -478,7 +481,16 @@ class MemoryObservationMixin:
         history = item.get("history")
         if not isinstance(history, list):
             return []
-        return [entry for entry in history[-max(0, limit) :] if isinstance(entry, dict)]
+        clean_entries = [
+            entry
+            for entry in history
+            if isinstance(entry, dict)
+            and not (
+                entry.get("role") == "assistant"
+                and has_injected_assistant_output(entry.get("text"))
+            )
+        ]
+        return clean_entries[-max(0, limit) :]
 
     @_locked_mutation
     def history_image_refs(
@@ -665,6 +677,8 @@ class MemoryObservationMixin:
         context = context or _format_recall_context(profile, user_text)
         try:
             evidence = self.knowledge.recall(conversation_id, user_text, config=self._knowledge_config) if self.knowledge.path.exists() else ""
+            if evidence and has_injected_assistant_output(evidence):
+                evidence = ""
             return "\n\n".join(part for part in (context, evidence) if part)
         except Exception as exc:
             LOGGER.warning("knowledge recall failed: %s", exc)

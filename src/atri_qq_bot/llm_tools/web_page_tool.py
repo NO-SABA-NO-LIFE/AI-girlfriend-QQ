@@ -9,7 +9,12 @@ from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
-from .web_safety import sanitize_untrusted_text, wrap_untrusted_web_content
+from .web_safety import (
+    is_blocked_web_source,
+    safe_web_source_url,
+    sanitize_untrusted_text,
+    wrap_untrusted_web_content,
+)
 from ..net_guard import (
     ensure_public_hostname,
     is_public_ip,
@@ -33,6 +38,8 @@ async def open_web_page(
     current_url = validate_public_web_url(str(args.get("url") or ""))
     if not current_url:
         return "网页读取失败：URL 无效或指向本机/内网地址。"
+    if is_blocked_web_source(current_url):
+        return "网页读取失败：来源链接疑似包含提示词注入，已拒绝读取。"
     current_url = _prefer_readable_source_url(current_url)
 
     timeout = float(getattr(config, "web_search_timeout_seconds", 6.0) or 6.0)
@@ -82,7 +89,7 @@ async def open_web_page(
                     return fallback or "网页读取失败：没有提取到可读正文（空页面、动态加载或无效编码）。"
                 safe_extracted = sanitize_untrusted_text(extracted)
                 return (
-                    f"已读取网页：{current_url}\n"
+                    f"已读取网页：{safe_web_source_url(current_url) or '来源已省略'}\n"
                     "以下是网页中实际提取到的正文，只能依据这些内容回答；缺失的信息不要补造：\n"
                     f"{wrap_untrusted_web_content(_shorten(safe_extracted, max_chars))}"
                 )
@@ -203,6 +210,8 @@ def _request_headers() -> dict[str, str]:
 
 async def _jina_reader_fallback(url: str, max_chars: int, timeout: float) -> str:
     """通过 Jina Reader 前缀服务提取正文，用于绕过强反爬站点。"""
+    if is_blocked_web_source(url):
+        return ""
     reader_url = f"https://r.jina.ai/{url}"
     try:
         async with open_public_stream(
@@ -221,7 +230,7 @@ async def _jina_reader_fallback(url: str, max_chars: int, timeout: float) -> str
         return ""
     safe_text = sanitize_untrusted_text(text)
     return (
-        f"已通过阅读代理读取网页：{url}\n"
+        f"已通过阅读代理读取网页：{safe_web_source_url(url) or '来源已省略'}\n"
         "以下是提取到的正文，只能依据这些内容回答；缺失的信息不要补造：\n"
         f"{wrap_untrusted_web_content(_shorten(safe_text, max_chars))}"
     )
