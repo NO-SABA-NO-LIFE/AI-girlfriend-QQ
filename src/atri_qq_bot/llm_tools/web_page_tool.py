@@ -132,7 +132,10 @@ def _is_public_ip(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> boo
 
 
 class _ReadableHTMLParser(HTMLParser):
-    _SKIP_TAGS = {"script", "style", "noscript", "svg", "nav", "footer", "header", "form", "aside"}
+    _SKIP_TAGS = {
+        "script", "style", "noscript", "svg", "nav", "footer", "header", "form",
+        "aside", "iframe", "object", "embed", "template",
+    }
     _BLOCK_TAGS = {"article", "main", "section", "div", "p", "br", "li", "h1", "h2", "h3", "h4", "table", "tr"}
 
     def __init__(self) -> None:

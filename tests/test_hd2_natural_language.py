@@ -475,7 +475,9 @@ def test_contradiction_text_after_ready_card_is_rejected(monkeypatch) -> None:
 
     engine.set_hd2_tool_executor(executor)
     reply = asyncio.run(
-        engine._reply_with_api("private:1", "看看 dss 的状态", None)
+        engine._reply_with_api(
+            "private:1", "看看 dss 的状态", None, hd2_nl_allowed=True
+        )
     )
 
     # 第 2 次的"查不到"被拒，第 3 次的正确引导才作为最终回复。

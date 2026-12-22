@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from ..application.contracts import ToolReceipt as ToolExecutionReceipt
+from ..net_guard import validate_public_http_url
+from .web_safety import is_blocked_web_source
 from .web_search_tool import search_web
 from .registry import ToolRegistry
 
@@ -39,6 +41,7 @@ async def append_tool_results(
     context_id: str = "",
     receipts: list[ToolExecutionReceipt] | None = None,
     registry: ToolRegistry | None = None,
+    allowed_tool_names: set[str] | None = None,
 ) -> int:
     # 把结构化 tool_calls 转成统一的 tool message。工具失败也要写回执，
     # 让下一轮模型知道“没有成功”，从根源上禁止伪造完成结果。
@@ -56,6 +59,10 @@ async def append_tool_results(
         name = _tool_name(call)
         arguments, arguments_error = _parse_tool_arguments(call)
         started = time.perf_counter()
+        if not arguments_error:
+            arguments_error = validate_tool_call(
+                name, arguments, allowed_tool_names=allowed_tool_names
+            )
         if arguments_error:
             content = f"工具参数无效：{arguments_error}。请修正参数后重新调用，不要编造结果。"
         else:
@@ -88,6 +95,110 @@ async def append_tool_results(
             )
         executed += 1
     return executed
+
+
+_TOOL_ARGUMENT_KEYS: dict[str, frozenset[str]] = {
+    "get_current_time": frozenset({"timezone"}),
+    "get_weather": frozenset({"location"}),
+    "search_web": frozenset({"query", "max_results", "mode", "domains"}),
+    "open_web_page": frozenset({"url"}),
+    "query_helldivers": frozenset({"command", "argument", "freshness", "internal"}),
+    "poke_user": frozenset(),
+    "speak_as_atri": frozenset({"text", "emotion", "intensity", "language", "reason", "mode"}),
+    "offer_voice_call": frozenset({"topic"}),
+    "final_answer": frozenset({"text", "sources"}),
+}
+_MAX_TOOL_ARGUMENT_CHARS = 4000
+
+
+def validate_tool_call(
+    name: str,
+    arguments: dict[str, Any],
+    allowed_tool_names: set[str] | None = None,
+) -> str:
+    """Validate tool name and arguments before any executor or network call."""
+    cleaned_name = str(name or "").strip()
+    if not cleaned_name:
+        return "缺少工具名称"
+    if allowed_tool_names is not None and cleaned_name not in allowed_tool_names:
+        return "本轮未提供该工具，已拒绝执行"
+    if not isinstance(arguments, dict):
+        return "参数必须是 JSON 对象"
+    try:
+        encoded = json.dumps(arguments, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return "参数无法序列化"
+    if len(encoded) > _MAX_TOOL_ARGUMENT_CHARS:
+        return "参数过长"
+    if len(arguments) > 12:
+        return "参数数量过多"
+    allowed_keys = _TOOL_ARGUMENT_KEYS.get(cleaned_name)
+    if allowed_keys is not None:
+        unexpected = sorted(set(arguments) - set(allowed_keys))
+        if unexpected:
+            return f"包含未定义参数：{', '.join(unexpected[:6])}"
+
+    if cleaned_name == "search_web":
+        query = arguments.get("query")
+        if not isinstance(query, str) or not query.strip():
+            return "缺少搜索关键词"
+        if len(query) > 300 or "\n" in query or "\r" in query:
+            return "搜索关键词过长或包含换行"
+        mode = arguments.get("mode")
+        if mode is not None and mode not in {"auto", "web", "news", "research"}:
+            return "搜索模式无效"
+        domains = arguments.get("domains")
+        if domains is not None:
+            if not isinstance(domains, list) or len(domains) > 3:
+                return "domains 必须是最多 3 项的列表"
+            if any(not isinstance(item, str) or len(item) > 253 for item in domains):
+                return "domains 条目无效"
+        max_results = arguments.get("max_results")
+        if max_results is not None and (
+            isinstance(max_results, bool)
+            or not isinstance(max_results, int)
+            or not 1 <= max_results <= 20
+        ):
+            return "max_results 超出范围"
+    elif cleaned_name == "open_web_page":
+        url = arguments.get("url")
+        if not isinstance(url, str) or not url.strip():
+            return "缺少网页 URL"
+        if len(url) > 2048:
+            return "URL 过长"
+        normalized = validate_public_http_url(url)
+        if not normalized:
+            return "URL 无效或指向本机/内网地址"
+        if is_blocked_web_source(normalized):
+            return "来源链接疑似包含提示词注入"
+    elif cleaned_name == "get_weather":
+        location = arguments.get("location")
+        if not isinstance(location, str) or not location.strip() or len(location) > 120:
+            return "地点名称无效"
+    elif cleaned_name == "get_current_time":
+        timezone_name = arguments.get("timezone")
+        if timezone_name is not None and (
+            not isinstance(timezone_name, str)
+            or len(timezone_name) > 64
+            or "\n" in timezone_name
+            or "\r" in timezone_name
+        ):
+            return "时区参数无效"
+    elif cleaned_name == "query_helldivers":
+        command = arguments.get("command")
+        argument = arguments.get("argument")
+        if not isinstance(command, str) or len(command) > 64:
+            return "HD2 命令无效"
+        if argument is not None and (not isinstance(argument, str) or len(argument) > 200):
+            return "HD2 查询参数无效"
+        freshness = arguments.get("freshness")
+        if freshness is not None and (not isinstance(freshness, str) or len(freshness) > 16):
+            return "HD2 freshness 参数无效"
+    elif cleaned_name == "offer_voice_call":
+        topic = arguments.get("topic")
+        if topic is not None and (not isinstance(topic, str) or len(topic) > 120):
+            return "通话主题无效"
+    return ""
 
 
 def _assistant_tool_call_message(

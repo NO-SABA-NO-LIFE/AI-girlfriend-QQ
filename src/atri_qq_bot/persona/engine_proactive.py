@@ -193,6 +193,10 @@ class EngineProactiveMixin:
                             conversation_id, name, arguments, config
                         ),
                         context_id=conversation_id,
+                        allowed_tool_names={
+                            str((schema.get("function") or {}).get("name") or "").strip()
+                            for schema in tool_schemas
+                        },
                     )
                     followup_payload = dict(payload)
                     followup_payload["messages"] = messages

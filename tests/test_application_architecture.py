@@ -168,7 +168,14 @@ def test_automatic_tool_runner_keeps_legacy_followup_order() -> None:
     )
 
     result = asyncio.run(
-        runner.run(messages, {"model": "test", "messages": messages, "tools": [{"x": 1}]})
+        runner.run(
+            messages,
+            {
+                "model": "test",
+                "messages": messages,
+                "tools": [{"type": "function", "function": {"name": "get_current_time"}}],
+            },
+        )
     )
 
     assert result.reply_text == "现在是下午。"

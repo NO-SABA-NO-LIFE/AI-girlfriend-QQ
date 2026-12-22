@@ -51,7 +51,7 @@ def is_public_ip(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool
 
 def validate_public_http_url(value: str) -> str:
     candidate = str(value or "").strip()
-    if not candidate:
+    if not candidate or len(candidate) > 2048:
         return ""
     try:
         parsed = urlsplit(candidate)

@@ -62,6 +62,7 @@ class AutomaticToolRunner:
             tool_calls = tool_calls_from_message(message)
             if not tool_calls:
                 break
+            allowed_tool_names = _payload_tool_names(payload)
             executed = await append_tool_results(
                 messages,
                 message,
@@ -72,6 +73,7 @@ class AutomaticToolRunner:
                 context_id=context_id,
                 receipts=receipts,
                 registry=self._registry,
+                allowed_tool_names=allowed_tool_names,
             )
             remaining_tool_calls -= executed
             followup_payload = dict(payload)
@@ -131,3 +133,16 @@ class AutomaticToolRunner:
         # Preserve the legacy adapter's strict provider response contract:
         # malformed provider payloads still surface to its existing fallback.
         return data["choices"][0]["message"]
+
+
+def _payload_tool_names(payload: dict[str, Any]) -> set[str]:
+    names: set[str] = set()
+    for schema in payload.get("tools") or []:
+        if not isinstance(schema, dict):
+            continue
+        function = schema.get("function")
+        if isinstance(function, dict):
+            name = str(function.get("name") or "").strip()
+            if name:
+                names.add(name)
+    return names
