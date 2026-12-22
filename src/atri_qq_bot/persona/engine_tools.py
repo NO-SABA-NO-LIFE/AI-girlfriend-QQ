@@ -18,6 +18,7 @@ from ..llm_tools.web_safety import (
     has_injected_assistant_output,
     injected_assistant_output_context,
     injected_assistant_output_reason,
+    is_system_fallback_text,
 )
 from ..llm_tools import (
     AUTOMATIC_TOOL_INSTRUCTION_PROMPT,
@@ -60,6 +61,7 @@ from .input_helpers import (
 from .prompt_rules import (
     COMFORT_REPAIR_PROMPT,
     LANGUAGE_GUARD_PROMPT,
+    LOGGER,
     LANGUAGE_RETRY_PROMPT,
     PERSONA_PROMPT,
     _has_current_visual_context,
@@ -465,6 +467,7 @@ class EngineToolsMixin:
                 entry
                 for entry in self._history[conversation_id]
                 if not has_injected_assistant_output(entry.get("content"))
+                and not is_system_fallback_text(entry.get("content"))
             )
         # 时段约束放在回合尾部提示之前，既靠近当前回合，又不挤占说话人边界与视觉证据的位置。
         messages.append({"role": "system", "content": _time_guard_prompt()})
@@ -1481,7 +1484,7 @@ class EngineToolsMixin:
                 **request_options,
             )
             if reply and has_injected_assistant_output(reply):
-                logging.getLogger(__name__).warning(
+                LOGGER.warning(
                     "reply injection guard rejected candidate: len=%d reason=%s %s",
                     len(reply),
                     injected_assistant_output_reason(reply),

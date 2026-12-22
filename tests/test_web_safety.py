@@ -202,3 +202,16 @@ def test_injected_assistant_output_context_finds_match_at_end() -> None:
     context = injected_assistant_output_context(reply)
     assert "公开研究灯塔" in context
     assert len(context) < 700
+
+
+def test_system_fallback_reply_is_not_kept_in_recent_history(tmp_path) -> None:
+    from atri_qq_bot.llm_tools.web_safety import MODEL_INJECTION_FALLBACK
+    from atri_qq_bot.memory import UserMemoryStore
+
+    store = UserMemoryStore(tmp_path / "users.json")
+    conversation_id = "private:1"
+    store.observe_bot(conversation_id, MODEL_INJECTION_FALLBACK)
+    store.observe_bot(conversation_id, "正常回复。")
+    texts = [entry["text"] for entry in store.recent_history(conversation_id, limit=10)]
+    assert MODEL_INJECTION_FALLBACK not in texts
+    assert "正常回复。" in texts

@@ -8,7 +8,7 @@ from typing import Any
 
 from ..group_reply_focus import relative_time_label
 from ..language_guard import has_illegal_language_or_garbage
-from ..llm_tools.web_safety import has_injected_assistant_output
+from ..llm_tools.web_safety import has_injected_assistant_output, is_system_fallback_text
 from ..memory import is_memory_pollution_text
 from .input_helpers import _intent_text, _shorten
 from .prompt_rules import (
@@ -191,6 +191,7 @@ class EngineContextMixin:
         if (
             not is_memory_pollution_text(reply_text)
             and not has_injected_assistant_output(reply_text)
+            and not is_system_fallback_text(reply_text)
         ):
             self._history[conversation_id].append({"role": "assistant", "content": reply_text})
             self._recent_replies[conversation_id].append(reply_text)
@@ -216,7 +217,9 @@ class EngineContextMixin:
             role = entry.get("role")
             if role == "assistant" and _looks_like_history_dump(text):
                 continue
-            if role == "assistant" and has_injected_assistant_output(text):
+            if role == "assistant" and (
+                has_injected_assistant_output(text) or is_system_fallback_text(text)
+            ):
                 continue
             if (
                 not skipped_current
@@ -284,7 +287,9 @@ class EngineContextMixin:
                 continue
             if role == "assistant" and _looks_like_history_dump(text):
                 continue
-            if role == "assistant" and has_injected_assistant_output(text):
+            if role == "assistant" and (
+                has_injected_assistant_output(text) or is_system_fallback_text(text)
+            ):
                 continue
             if within_seconds is not None:
                 # 视觉轮按时间窗成对剔除陈旧对话。reversed 从新到旧，时间戳单调

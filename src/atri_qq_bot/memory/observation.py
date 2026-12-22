@@ -51,7 +51,7 @@ from .profile_rules import (
     _remember_important_interaction,
     _structured_memory_profile,
 )
-from ..llm_tools.web_safety import has_injected_assistant_output
+from ..llm_tools.web_safety import has_injected_assistant_output, is_system_fallback_text
 from .rule_common import (
     DEFAULT_AFFECTION,
     GROUP_ACTIVITY_DEFAULT,
@@ -181,7 +181,11 @@ class MemoryObservationMixin:
         sent_sticker: bool = False,
         now: float | None = None,
     ) -> None:
-        if is_memory_pollution_text(reply_text) or has_injected_assistant_output(reply_text):
+        if (
+            is_memory_pollution_text(reply_text)
+            or has_injected_assistant_output(reply_text)
+            or is_system_fallback_text(reply_text)
+        ):
             return
         if conversation_id.startswith("private:"):
             try:
@@ -487,7 +491,10 @@ class MemoryObservationMixin:
             if isinstance(entry, dict)
             and not (
                 entry.get("role") == "assistant"
-                and has_injected_assistant_output(entry.get("text"))
+                and (
+                    has_injected_assistant_output(entry.get("text"))
+                    or is_system_fallback_text(entry.get("text"))
+                )
             )
         ]
         return clean_entries[-max(0, limit) :]

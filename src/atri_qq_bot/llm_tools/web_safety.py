@@ -130,6 +130,19 @@ _OUTPUT_INJECTION_WEAK = tuple(
 
 MODEL_INJECTION_FALLBACK = "刚才搜到的资料里混进了可疑指令，我没照做。换个来源再查一次吧。"
 
+_SYSTEM_FALLBACK_REPLY_PREFIXES = (
+    MODEL_INJECTION_FALLBACK,
+    "唔……我这边接口抽了一下，没接住",
+    "……先等一下，我这边线路抖了一下",
+    "唔……这轮我想太久，脑袋卡了一下",
+)
+
+
+def is_system_fallback_text(text: object) -> bool:
+    """Return True for deterministic failure fallback messages that must not enter chat history."""
+    cleaned = _strip_invisible(str(text or "")).strip()
+    return bool(cleaned) and any(cleaned.startswith(prefix) for prefix in _SYSTEM_FALLBACK_REPLY_PREFIXES)
+
 
 def _strip_url_urlencoded_text(value: object) -> str:
     text = str(value or "")
